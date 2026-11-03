@@ -64,3 +64,4 @@ export function errorHandler(
     message: env.NODE_ENV === 'production' ? 'An unexpected error occurred' : err.message,
   });
 }
+

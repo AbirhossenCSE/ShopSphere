@@ -6,3 +6,4 @@ export function notFoundHandler(req: Request, res: Response): void {
     message: `Endpoint ${req.method} ${req.originalUrl} does not exist`,
   });
 }
+

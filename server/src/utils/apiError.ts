@@ -35,3 +35,4 @@ export class ApiError extends Error {
     return new ApiError(500, 'INTERNAL_SERVER_ERROR', message);
   }
 }
+

@@ -11,3 +11,4 @@ export const env = {
   JWT_SECRET: process.env.JWT_SECRET || 'super_secret_jwt_key_supershop_min_32_characters_long',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
 };
+
