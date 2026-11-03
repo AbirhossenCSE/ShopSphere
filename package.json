@@ -1,0 +1,29 @@
+{
+  "name": "shopsphere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShopSphere - Supershop Management System (POS & Inventory)",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=server",
+    "dev:client": "npm run dev --workspace=client",
+    "build:shared": "npm run build --workspace=@shopsphere/shared",
+    "build": "npm run --workspaces --if-present build",
+    "test": "npm run --workspaces --if-present test"
+  },
+  "keywords": [
+    "supershop",
+    "pos",
+    "inventory",
+    "management",
+    "mern",
+    "typescript"
+  ],
+  "author": "",
+  "license": "ISC"
+}
+
