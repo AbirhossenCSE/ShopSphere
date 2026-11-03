@@ -10,5 +10,8 @@ export const env = {
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/shopsphere_supershop',
   JWT_SECRET: process.env.JWT_SECRET || 'super_secret_jwt_key_supershop_min_32_characters_long',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+  DEFAULT_OWNER_EMAIL: process.env.DEFAULT_OWNER_EMAIL || 'owner@shopsphere.com',
+  DEFAULT_OWNER_PASSWORD: process.env.DEFAULT_OWNER_PASSWORD || 'owner123456',
+  DEFAULT_OWNER_NAME: process.env.DEFAULT_OWNER_NAME || 'SuperShop Owner',
+  DEFAULT_OWNER_PHONE: process.env.DEFAULT_OWNER_PHONE || '01700000000',
 };
-

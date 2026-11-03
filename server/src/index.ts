@@ -2,13 +2,17 @@ import http from 'http';
 import { createApp } from './app';
 import { env } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
+import { ensureDefaultOwner } from './utils/initOwner';
 
 async function bootstrap() {
   const app = createApp();
   const server = http.createServer(app);
 
   // Attempt database connection
-  await connectDatabase();
+  const dbConnected = await connectDatabase();
+  if (dbConnected) {
+    await ensureDefaultOwner();
+  }
 
   server.listen(env.PORT, () => {
     console.log(`===============================================`);
@@ -40,4 +44,3 @@ bootstrap().catch((err) => {
   console.error('[Bootstrap Error]:', err);
   process.exit(1);
 });
-
