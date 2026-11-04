@@ -70,3 +70,4 @@ userSchema.methods.toJSON = function () {
 };
 
 export const User: Model<IUser> = mongoose.model<IUser>('User', userSchema);
+

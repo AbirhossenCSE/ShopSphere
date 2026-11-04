@@ -25,3 +25,4 @@ export async function ensureDefaultOwner(): Promise<void> {
     console.error(`[Auth] Failed to initialize default owner: ${error.message}`);
   }
 }
+
