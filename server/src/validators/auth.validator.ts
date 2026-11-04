@@ -34,3 +34,4 @@ export const updateSalesmanSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters').optional(),
   isActive: z.boolean().optional(),
 });
+

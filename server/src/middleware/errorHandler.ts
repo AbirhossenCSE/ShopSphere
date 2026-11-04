@@ -57,6 +57,15 @@ export function errorHandler(
     return;
   }
 
+  // Mongoose Buffering Timeout / Connection Error
+  if (err.name === 'MongooseError' && (err.message.includes('buffering timed out') || err.message.includes('disconnected'))) {
+    res.status(503).json({
+      error: 'DATABASE_DISCONNECTED',
+      message: 'MongoDB database is not connected. Please ensure MongoDB is running or configure MONGODB_URI (e.g. MongoDB Atlas) in server/.env',
+    });
+    return;
+  }
+
   // Generic / Unexpected Error
   console.error('[Unhandled Error]:', err);
   res.status(500).json({

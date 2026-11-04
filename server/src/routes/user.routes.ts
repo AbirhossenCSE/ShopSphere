@@ -18,3 +18,4 @@ router.get('/:id', getSalesmanById);
 router.patch('/:id', updateSalesman);
 
 export default router;
+
