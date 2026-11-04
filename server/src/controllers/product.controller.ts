@@ -1,0 +1,253 @@
+import { Response, NextFunction } from 'express';
+import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { Product } from '../models/product.model';
+import { Category } from '../models/category.model';
+import { createProductSchema, updateProductSchema } from '../validators/product.validator';
+import { ApiError } from '../utils/apiError';
+
+export async function getProducts(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const isOwner = req.user?.role === 'owner';
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
+    const skip = (page - 1) * limit;
+
+    const { q, category, stockStatus, sort } = req.query;
+
+    const filter: any = {};
+
+    // By default, salesmen only see active products; owners see all unless specified
+    if (!isOwner) {
+      filter.isActive = true;
+    } else if (req.query.isActive !== undefined) {
+      filter.isActive = req.query.isActive === 'true';
+    }
+
+    // Category filter
+    if (category && typeof category === 'string' && /^[0-9a-fA-F]{24}$/.test(category)) {
+      filter.category = category;
+    }
+
+    // Keyword search on name or SKU
+    if (q && typeof q === 'string' && q.trim()) {
+      const trimmed = q.trim();
+      filter.$or = [
+        { name: { $regex: trimmed, $options: 'i' } },
+        { sku: { $regex: trimmed, $options: 'i' } },
+      ];
+    }
+
+    // Stock status filter
+    if (stockStatus === 'in_stock') {
+      filter.$expr = { $gt: ['$stock', '$minStock'] };
+    } else if (stockStatus === 'low_stock') {
+      filter.$expr = {
+        $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', '$minStock'] }],
+      };
+    } else if (stockStatus === 'out_of_stock') {
+      filter.stock = { $lte: 0 };
+    }
+
+    // Sorting
+    let sortOptions: any = { createdAt: -1 };
+    if (sort === 'name_asc') sortOptions = { name: 1 };
+    else if (sort === 'name_desc') sortOptions = { name: -1 };
+    else if (sort === 'price_asc') sortOptions = { sellingPrice: 1 };
+    else if (sort === 'price_desc') sortOptions = { sellingPrice: -1 };
+    else if (sort === 'stock_asc') sortOptions = { stock: 1 };
+    else if (sort === 'stock_desc') sortOptions = { stock: -1 };
+
+    // Query builder with data privacy protection:
+    // Salesmen CANNOT see purchasePrice!
+    const query = Product.find(filter)
+      .populate('category', 'name')
+      .sort(sortOptions)
+      .skip(skip)
+      .limit(limit);
+
+    if (!isOwner) {
+      query.select('-purchasePrice');
+    }
+
+    const [items, total] = await Promise.all([
+      query.exec(),
+      Product.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.ceil(total / limit) || 1;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        items,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getProductById(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const isOwner = req.user?.role === 'owner';
+
+    // Support finding by MongoDB _id OR by exact SKU (barcode lookup)
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(id);
+    const filter = isObjectId ? { _id: id } : { sku: id.toUpperCase() };
+
+    const query = Product.findOne(filter).populate('category', 'name');
+
+    // Data privacy: Hide purchasePrice for salesmen
+    if (!isOwner) {
+      query.select('-purchasePrice');
+    }
+
+    const product = await query.exec();
+    if (!product) {
+      throw ApiError.notFound('Product not found');
+    }
+
+    res.status(200).json({
+      success: true,
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createProduct(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const parsed = createProductSchema.parse(req.body);
+
+    // Verify SKU uniqueness
+    const existingSku = await Product.findOne({ sku: parsed.sku });
+    if (existingSku) {
+      throw ApiError.conflict(`Product with SKU/Barcode "${parsed.sku}" already exists`);
+    }
+
+    // Verify Category exists
+    const categoryExists = await Category.findById(parsed.category);
+    if (!categoryExists) {
+      throw ApiError.badRequest('Referenced category does not exist');
+    }
+
+    const product = await Product.create({
+      ...parsed,
+      isActive: true,
+    });
+
+    const populated = await Product.findById(product._id).populate('category', 'name');
+
+    res.status(201).json({
+      success: true,
+      message: 'Product created successfully',
+      data: populated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateProduct(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const parsed = updateProductSchema.parse(req.body);
+
+    const product = await Product.findById(id);
+    if (!product) {
+      throw ApiError.notFound('Product not found');
+    }
+
+    // If SKU is being updated, verify it doesn't conflict
+    if (parsed.sku && parsed.sku !== product.sku) {
+      const existingSku = await Product.findOne({
+        _id: { $ne: id },
+        sku: parsed.sku,
+      });
+      if (existingSku) {
+        throw ApiError.conflict(`Product with SKU "${parsed.sku}" already exists`);
+      }
+      product.sku = parsed.sku;
+    }
+
+    // If Category is being updated, verify it exists
+    if (parsed.category && parsed.category !== product.category.toString()) {
+      const categoryExists = await Category.findById(parsed.category);
+      if (!categoryExists) {
+        throw ApiError.badRequest('Referenced category does not exist');
+      }
+      product.category = categoryExists._id as any;
+    }
+
+    if (parsed.name) product.name = parsed.name;
+    if (parsed.unit) product.unit = parsed.unit;
+    if (parsed.purchasePrice !== undefined) product.purchasePrice = parsed.purchasePrice;
+    if (parsed.sellingPrice !== undefined) product.sellingPrice = parsed.sellingPrice;
+    if (parsed.stock !== undefined) product.stock = parsed.stock;
+    if (parsed.minStock !== undefined) product.minStock = parsed.minStock;
+    if (parsed.isActive !== undefined) product.isActive = parsed.isActive;
+
+    await product.save();
+    const populated = await Product.findById(product._id).populate('category', 'name');
+
+    res.status(200).json({
+      success: true,
+      message: 'Product updated successfully',
+      data: populated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteProduct(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { id } = req.params;
+
+    const product = await Product.findById(id);
+    if (!product) {
+      throw ApiError.notFound('Product not found');
+    }
+
+    // Soft delete product so past transactions & receipts remain intact
+    product.isActive = false;
+    await product.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Product deactivated successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
