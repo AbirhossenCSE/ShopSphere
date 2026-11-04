@@ -18,3 +18,4 @@ router.post('/adjust', adjustStock);
 router.get('/movements', getStockMovements);
 
 export default router;
+

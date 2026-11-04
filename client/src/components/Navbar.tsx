@@ -5,6 +5,7 @@ import {
   Store, 
   Users, 
   ShoppingCart, 
+  Boxes,
   LogOut, 
   LogIn, 
   ShieldCheck, 
@@ -53,17 +54,31 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {isAuthenticated && (
-            <Link
-              to="/pos"
-              className={`flex items-center space-x-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                isActive('/pos')
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>POS Billing</span>
-            </Link>
+            <>
+              <Link
+                to="/products"
+                className={`flex items-center space-x-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  isActive('/products')
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Boxes className="w-4 h-4" />
+                <span>Products & Stock</span>
+              </Link>
+
+              <Link
+                to="/pos"
+                className={`flex items-center space-x-1.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  isActive('/pos')
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>POS Billing</span>
+              </Link>
+            </>
           )}
 
           {isOwner && (
@@ -122,4 +137,3 @@ export const Navbar: React.FC = () => {
     </header>
   );
 };
-

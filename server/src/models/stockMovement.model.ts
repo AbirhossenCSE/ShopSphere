@@ -62,3 +62,4 @@ export const StockMovement: Model<IStockMovement> = mongoose.model<IStockMovemen
   'StockMovement',
   stockMovementSchema
 );
+

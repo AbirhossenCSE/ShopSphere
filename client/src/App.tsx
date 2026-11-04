@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { StaffManagementPage } from './pages/StaffManagementPage';
+import { ProductsPage } from './pages/ProductsPage';
 
 export const App: React.FC = () => {
   return (
@@ -18,6 +19,16 @@ export const App: React.FC = () => {
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
               
+              {/* Products & Inventory (Protected for all authenticated staff) */}
+              <Route
+                path="/products"
+                element={
+                  <ProtectedRoute>
+                    <ProductsPage />
+                  </ProtectedRoute>
+                }
+              />
+
               {/* Owner Protected Routes */}
               <Route
                 path="/staff"
@@ -40,10 +51,10 @@ export const App: React.FC = () => {
                           POS billing counter will be unlocked in Phase 5.
                         </p>
                         <a
-                          href="/staff"
+                          href="/products"
                           className="inline-block bg-emerald-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm"
                         >
-                          Go to Staff Management
+                          View Products & Inventory
                         </a>
                       </div>
                     </div>
