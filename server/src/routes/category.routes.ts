@@ -18,3 +18,4 @@ router.put('/:id', requireAuth, requireOwner, updateCategory);
 router.delete('/:id', requireAuth, requireOwner, deleteCategory);
 
 export default router;
+

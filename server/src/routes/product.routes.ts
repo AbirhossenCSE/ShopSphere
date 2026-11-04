@@ -20,3 +20,4 @@ router.put('/:id', requireAuth, requireOwner, updateProduct);
 router.delete('/:id', requireAuth, requireOwner, deleteProduct);
 
 export default router;
+

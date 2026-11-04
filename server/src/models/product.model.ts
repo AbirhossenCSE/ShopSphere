@@ -79,3 +79,4 @@ productSchema.index({ category: 1, stock: 1 });
 productSchema.index({ stock: 1, minStock: 1 });
 
 export const Product: Model<IProduct> = mongoose.model<IProduct>('Product', productSchema);
+

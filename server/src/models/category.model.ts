@@ -29,3 +29,4 @@ const categorySchema = new Schema<ICategory>(
 categorySchema.index({ name: 1 });
 
 export const Category: Model<ICategory> = mongoose.model<ICategory>('Category', categorySchema);
+

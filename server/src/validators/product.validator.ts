@@ -43,3 +43,4 @@ export const updateProductSchema = z.object({
   minStock: z.number().min(0).optional(),
   isActive: z.boolean().optional(),
 });
+
