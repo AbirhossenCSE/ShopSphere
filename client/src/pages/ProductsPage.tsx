@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { 
@@ -12,7 +13,6 @@ import {
   Plus, 
   Search, 
   AlertTriangle, 
-  TrendingDown, 
   Tag, 
   Edit2, 
   SlidersHorizontal, 
@@ -29,16 +29,32 @@ import {
 
 export const ProductsPage: React.FC = () => {
   const { isOwner } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Tab State: 'catalog' | 'low-stock' | 'movements'
-  const [activeTab, setActiveTab] = useState<'catalog' | 'low-stock' | 'movements'>('catalog');
+  // Sync active tab & category filter with URL search params from Sidebar
+  const activeTab = (searchParams.get('tab') as 'catalog' | 'low-stock' | 'movements') || 'catalog';
+  const selectedCategory = searchParams.get('category') || '';
+
+  const handleTabChange = (tab: 'catalog' | 'low-stock' | 'movements') => {
+    const params: any = { tab };
+    if (tab === 'catalog' && selectedCategory) {
+      params.category = selectedCategory;
+    }
+    setSearchParams(params);
+  };
+
+  const handleCategoryChange = (catId: string) => {
+    const params: any = { tab: 'catalog' };
+    if (catId) params.category = catId;
+    setSearchParams(params);
+    setPage(1);
+  };
 
   // Product Catalog State
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [stockStatus, setStockStatus] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
@@ -279,8 +295,11 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  // Active Category Name (if selected via sidebar sub-menu)
+  const activeCategoryObj = categories.find((c) => c._id === selectedCategory);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
@@ -329,10 +348,27 @@ export const ProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Main Tabs Navigation */}
+      {/* Category Filter Active Indicator Banner */}
+      {selectedCategory && (
+        <div className="mb-5 p-3 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2">
+            <Tag className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Filtering by category:</span>
+            <strong className="text-slate-900 font-bold">{activeCategoryObj?.name || 'Selected Category'}</strong>
+          </div>
+          <button
+            onClick={() => handleCategoryChange('')}
+            className="text-xs font-bold text-slate-500 hover:text-slate-800 underline"
+          >
+            Clear Filter
+          </button>
+        </div>
+      )}
+
+      {/* Sub Tabs Navigation (Synced with Sidebar) */}
       <div className="flex items-center gap-2 border-b border-slate-200 mb-6">
         <button
-          onClick={() => setActiveTab('catalog')}
+          onClick={() => handleTabChange('catalog')}
           className={`pb-3 px-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
             activeTab === 'catalog'
               ? 'border-emerald-600 text-emerald-700'
@@ -346,7 +382,7 @@ export const ProductsPage: React.FC = () => {
         {isOwner && (
           <>
             <button
-              onClick={() => setActiveTab('low-stock')}
+              onClick={() => handleTabChange('low-stock')}
               className={`pb-3 px-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
                 activeTab === 'low-stock'
                   ? 'border-amber-500 text-amber-700'
@@ -363,7 +399,7 @@ export const ProductsPage: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveTab('movements')}
+              onClick={() => handleTabChange('movements')}
               className={`pb-3 px-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
                 activeTab === 'movements'
                   ? 'border-blue-600 text-blue-700'
@@ -397,10 +433,7 @@ export const ProductsPage: React.FC = () => {
               {/* Category Dropdown */}
               <select
                 value={selectedCategory}
-                onChange={(e) => {
-                  setSelectedCategory(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => handleCategoryChange(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 <option value="">All Categories</option>

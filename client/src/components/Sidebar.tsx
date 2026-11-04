@@ -1,0 +1,337 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+import { CategoryDto } from '@shopsphere/shared';
+import { 
+  Store, 
+  LayoutDashboard, 
+  Boxes, 
+  ShoppingCart, 
+  Users, 
+  ChevronDown, 
+  ChevronRight, 
+  AlertTriangle, 
+  History, 
+  Package, 
+  Tag, 
+  LogOut, 
+  ShieldCheck, 
+  UserCheck, 
+  FolderPlus,
+  X
+} from 'lucide-react';
+
+interface SidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenCategoryModal?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ 
+  isOpen, 
+  onClose,
+  onOpenCategoryModal 
+}) => {
+  const { user, isAuthenticated, isOwner, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Accordion state for Products & Inventory sub-menu
+  const isProductsActive = location.pathname.startsWith('/products');
+  const [isProductsMenuOpen, setIsProductsMenuOpen] = useState<boolean>(true);
+  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const [lowStockCount, setLowStockCount] = useState<number>(0);
+
+  const currentTab = searchParams.get('tab') || 'catalog';
+  const currentCategory = searchParams.get('category') || '';
+
+  // Load categories and low stock count for sub-menus
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    api.get<{ success: boolean; data: CategoryDto[] }>('/categories')
+      .then((res) => setCategories(res.data.data))
+      .catch((err) => console.error('Failed to load categories in sidebar', err));
+
+    if (isOwner) {
+      api.get('/inventory/low-stock')
+        .then((res) => {
+          setLowStockCount(res.data.data?.totalAlerts || 0);
+        })
+        .catch(() => {});
+    }
+  }, [isAuthenticated, isOwner, location.pathname]);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+    onClose();
+  };
+
+  const isActive = (path: string) => location.pathname === path;
+
+  return (
+    <>
+      {/* Mobile Backdrop */}
+      {isOpen && (
+        <div 
+          onClick={onClose} 
+          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm md:hidden transition-opacity" 
+        />
+      )}
+
+      {/* Sidebar Container */}
+      <aside
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 ${
+          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+        {/* Top: Brand Header */}
+        <div>
+          <div className="h-16 px-6 border-b border-slate-100 flex items-center justify-between">
+            <Link to="/" onClick={onClose} className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20">
+                <Store className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="text-xl font-extrabold tracking-tight text-slate-900">ShopSphere</span>
+                <span className="text-[10px] font-bold uppercase ml-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">
+                  POS
+                </span>
+              </div>
+            </Link>
+
+            <button 
+              onClick={onClose}
+              className="md:hidden text-slate-400 hover:text-slate-600 p-1.5 rounded-lg"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Navigation Menu */}
+          <nav className="p-4 space-y-1.5 overflow-y-auto max-h-[calc(100vh-10rem)]">
+            {/* 1. Overview */}
+            <Link
+              to="/"
+              onClick={onClose}
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                isActive('/')
+                  ? 'bg-emerald-50 text-emerald-700 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 text-slate-400" />
+              <span>Overview</span>
+            </Link>
+
+            {/* 2. Products & Inventory (COLLAPSIBLE MAIN MENU) */}
+            {isAuthenticated && (
+              <div className="space-y-1">
+                {/* Main Menu Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsProductsMenuOpen(!isProductsMenuOpen)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                    isProductsActive
+                      ? 'bg-slate-100 text-slate-900 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Boxes className="w-4 h-4 text-emerald-600" />
+                    <span>Products & Stock</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {lowStockCount > 0 && isOwner && (
+                      <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        {lowStockCount}
+                      </span>
+                    )}
+                    {isProductsMenuOpen ? (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
+
+                {/* Sub-menu Items (Expands when clicked) */}
+                {isProductsMenuOpen && (
+                  <div className="pl-6 pr-2 py-1 space-y-1 border-l-2 border-slate-100 ml-4 animate-in fade-in slide-in-from-top-1 duration-150">
+                    {/* Sub 1: All Products Catalog */}
+                    <Link
+                      to="/products?tab=catalog"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isProductsActive && currentTab === 'catalog' && !currentCategory
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Package className="w-3.5 h-3.5" />
+                      <span>Product Catalog</span>
+                    </Link>
+
+                    {/* Sub 2: Low Stock Alerts (Owner only) */}
+                    {isOwner && (
+                      <Link
+                        to="/products?tab=low-stock"
+                        onClick={onClose}
+                        className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                          isProductsActive && currentTab === 'low-stock'
+                            ? 'bg-amber-50 text-amber-800 font-bold'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                          <span>Low Stock Alerts</span>
+                        </div>
+                        {lowStockCount > 0 && (
+                          <span className="bg-amber-200 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                            {lowStockCount}
+                          </span>
+                        )}
+                      </Link>
+                    )}
+
+                    {/* Sub 3: Stock Ledger (Audit) (Owner only) */}
+                    {isOwner && (
+                      <Link
+                        to="/products?tab=movements"
+                        onClick={onClose}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                          isProductsActive && currentTab === 'movements'
+                            ? 'bg-blue-50 text-blue-700 font-bold'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                        }`}
+                      >
+                        <History className="w-3.5 h-3.5 text-blue-500" />
+                        <span>Stock Ledger</span>
+                      </Link>
+                    )}
+
+                    {/* Sub 4: Categories Sub-Section */}
+                    <div className="pt-2 mt-2 border-t border-slate-100">
+                      <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <span>Categories</span>
+                        {isOwner && onOpenCategoryModal && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenCategoryModal();
+                            }}
+                            className="text-emerald-600 hover:text-emerald-700 p-0.5"
+                            title="Add New Category"
+                          >
+                            <FolderPlus className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {categories.map((cat) => (
+                        <Link
+                          key={cat._id}
+                          to={`/products?tab=catalog&category=${cat._id}`}
+                          onClick={onClose}
+                          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                            isProductsActive && currentCategory === cat._id
+                              ? 'bg-slate-100 text-emerald-800 font-bold'
+                              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Tag className="w-3 h-3 text-slate-400" />
+                          <span className="truncate">{cat.name}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3. POS Billing */}
+            {isAuthenticated && (
+              <Link
+                to="/pos"
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  isActive('/pos')
+                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <ShoppingCart className="w-4 h-4 text-slate-400" />
+                <span>POS Billing</span>
+              </Link>
+            )}
+
+            {/* 4. Staff Management (Owner only) */}
+            {isOwner && (
+              <Link
+                to="/staff"
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  isActive('/staff')
+                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Users className="w-4 h-4 text-slate-400" />
+                <span>Staff Management</span>
+              </Link>
+            )}
+          </nav>
+        </div>
+
+        {/* Bottom: User Card & Logout */}
+        <div className="p-4 border-t border-slate-100 bg-slate-50/50">
+          {isAuthenticated && user ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-xs flex-shrink-0">
+                    {user.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate flex items-center gap-1">
+                      {isOwner ? (
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                      ) : (
+                        <UserCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                      )}
+                      <span className="truncate">{user.name}</span>
+                    </p>
+                    <p className="text-[10px] text-slate-500 font-medium capitalize">
+                      {user.role} ({user.phone || user.email})
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              onClick={onClose}
+              className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition-all"
+            >
+              <span>Sign In to POS</span>
+            </Link>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+};
