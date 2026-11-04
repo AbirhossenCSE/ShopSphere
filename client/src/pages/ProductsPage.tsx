@@ -35,14 +35,6 @@ export const ProductsPage: React.FC = () => {
   const activeTab = (searchParams.get('tab') as 'catalog' | 'low-stock' | 'movements') || 'catalog';
   const selectedCategory = searchParams.get('category') || '';
 
-  const handleTabChange = (tab: 'catalog' | 'low-stock' | 'movements') => {
-    const params: any = { tab };
-    if (tab === 'catalog' && selectedCategory) {
-      params.category = selectedCategory;
-    }
-    setSearchParams(params);
-  };
-
   const handleCategoryChange = (catId: string) => {
     const params: any = { tab: 'catalog' };
     if (catId) params.category = catId;
@@ -298,25 +290,55 @@ export const ProductsPage: React.FC = () => {
   // Active Category Name (if selected via sidebar sub-menu)
   const activeCategoryObj = categories.find((c) => c._id === selectedCategory);
 
+  // Dynamic header based on active tab
+  const getHeaderInfo = () => {
+    if (activeTab === 'low-stock') {
+      return {
+        title: 'Low Stock Alerts',
+        subtitle: 'Products at or below reorder threshold with suggested replenishment quantities',
+        icon: <AlertTriangle className="w-6 h-6" />,
+        iconBg: 'bg-amber-100 text-amber-700',
+      };
+    }
+    if (activeTab === 'movements') {
+      return {
+        title: 'Stock Movement Ledger',
+        subtitle: 'Immutable audit trail of all inventory sales, additions, and damage adjustments',
+        icon: <History className="w-6 h-6" />,
+        iconBg: 'bg-blue-100 text-blue-700',
+      };
+    }
+    return {
+      title: activeCategoryObj ? `Products: ${activeCategoryObj.name}` : 'Products & Inventory',
+      subtitle: activeCategoryObj 
+        ? `Browsing items in "${activeCategoryObj.name}" category`
+        : 'Live stock tracking, retail pricing, and catalog search',
+      icon: <Boxes className="w-6 h-6" />,
+      iconBg: 'bg-emerald-100 text-emerald-700',
+    };
+  };
+
+  const headerInfo = getHeaderInfo();
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
-      {/* Page Header */}
+      {/* Dynamic Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-              <Boxes className="w-6 h-6" />
+            <div className={`w-10 h-10 rounded-xl ${headerInfo.iconBg} flex items-center justify-center`}>
+              {headerInfo.icon}
             </div>
             <div>
-              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Products & Inventory</h1>
+              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">{headerInfo.title}</h1>
               <p className="text-xs text-slate-500 font-medium">
-                Live stock tracking, retail pricing, low-stock alerts, and ledger history
+                {headerInfo.subtitle}
               </p>
             </div>
           </div>
         </div>
 
-        {isOwner && (
+        {isOwner && activeTab === 'catalog' && (
           <div className="flex items-center gap-2">
             <button
               onClick={() => {
@@ -349,7 +371,7 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* Category Filter Active Indicator Banner */}
-      {selectedCategory && (
+      {selectedCategory && activeTab === 'catalog' && (
         <div className="mb-5 p-3 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
             <Tag className="w-3.5 h-3.5 text-emerald-600" />
@@ -360,58 +382,10 @@ export const ProductsPage: React.FC = () => {
             onClick={() => handleCategoryChange('')}
             className="text-xs font-bold text-slate-500 hover:text-slate-800 underline"
           >
-            Clear Filter
+            Clear Filter (Show All)
           </button>
         </div>
       )}
-
-      {/* Sub Tabs Navigation (Synced with Sidebar) */}
-      <div className="flex items-center gap-2 border-b border-slate-200 mb-6">
-        <button
-          onClick={() => handleTabChange('catalog')}
-          className={`pb-3 px-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
-            activeTab === 'catalog'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Boxes className="w-4 h-4" />
-          <span>Product Catalog ({totalProducts})</span>
-        </button>
-
-        {isOwner && (
-          <>
-            <button
-              onClick={() => handleTabChange('low-stock')}
-              className={`pb-3 px-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
-                activeTab === 'low-stock'
-                  ? 'border-amber-500 text-amber-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <span>Low Stock Alerts</span>
-              {lowStockData.totalAlerts > 0 && (
-                <span className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-full font-bold">
-                  {lowStockData.totalAlerts}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => handleTabChange('movements')}
-              className={`pb-3 px-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
-                activeTab === 'movements'
-                  ? 'border-blue-600 text-blue-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <History className="w-4 h-4 text-blue-500" />
-              <span>Stock Ledger</span>
-            </button>
-          </>
-        )}
-      </div>
 
       {/* TAB 1: PRODUCT CATALOG */}
       {activeTab === 'catalog' && (
