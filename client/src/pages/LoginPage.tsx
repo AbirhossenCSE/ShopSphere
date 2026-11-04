@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 import { Store, Lock, Mail, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
@@ -12,6 +13,16 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dbConnected, setDbConnected] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    // Quick check if database is connected
+    api.get('/health')
+      .then((res) => {
+        setDbConnected(res.data?.database?.isConnected ?? false);
+      })
+      .catch(() => setDbConnected(false));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +62,18 @@ export const LoginPage: React.FC = () => {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
         <div className="bg-white py-8 px-6 shadow-sm border border-slate-200 rounded-3xl sm:px-10">
+          {dbConnected === false && (
+            <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              <div className="flex items-center gap-2 font-bold mb-1">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <span>MongoDB is Disconnected</span>
+              </div>
+              <p className="text-amber-700">
+                The backend is running, but no MongoDB database is connected yet. Please paste your MongoDB Atlas connection string into <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">server/.env</code> under <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">MONGODB_URI</code>.
+              </p>
+            </div>
+          )}
+
           {error && (
             <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-700 text-sm">
               <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -139,3 +162,4 @@ export const LoginPage: React.FC = () => {
     </div>
   );
 };
+
