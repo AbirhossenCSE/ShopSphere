@@ -8,3 +8,32 @@
   }
 }
 
+/* POS Thermal Receipt Print Media Queries */
+@media print {
+  /* Hide the rest of the application */
+  body * {
+    visibility: hidden;
+  }
+  /* Only show the printable receipt component */
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible;
+  }
+  #printable-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 8px;
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  @page {
+    size: auto;
+    margin: 4mm;
+  }
+}

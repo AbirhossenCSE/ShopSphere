@@ -162,3 +162,4 @@ saleSchema.index({ salesman: 1, createdAt: -1 });
 saleSchema.index({ status: 1, createdAt: -1 });
 
 export const Sale: Model<ISale> = mongoose.model<ISale>('Sale', saleSchema);
+

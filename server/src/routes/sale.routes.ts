@@ -22,3 +22,4 @@ router.get('/:id', getSaleById);
 router.post('/:id/void', requireOwner, voidSale);
 
 export default router;
+

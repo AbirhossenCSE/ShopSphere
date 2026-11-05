@@ -1,0 +1,201 @@
+import React from 'react';
+import { SaleDto } from '@shopsphere/shared';
+import { Printer, CheckCircle2, ArrowRight, X, Store } from 'lucide-react';
+
+interface PrintReceiptModalProps {
+  sale: SaleDto;
+  onClose: () => void;
+  onNewSale: () => void;
+}
+
+export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
+  sale,
+  onClose,
+  onNewSale,
+}) => {
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const cashierName =
+    typeof sale.salesman === 'object' && sale.salesman !== null
+      ? (sale.salesman as any).name
+      : 'Counter Cashier';
+
+  const formattedDate = new Date(sale.createdAt).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const formattedTime = new Date(sale.createdAt).toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden my-6">
+        {/* Top Modal Header */}
+        <div className="p-4 bg-emerald-600 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5" />
+            <h3 className="font-extrabold text-sm sm:text-base tracking-tight">
+              Sale Completed Successfully
+            </h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-white/80 hover:text-white p-1 rounded-lg"
+            title="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Change Due Callout */}
+        <div className="p-4 bg-emerald-50 border-b border-emerald-100 flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
+              Change Due to Customer
+            </span>
+            <span className="text-2xl font-black text-emerald-800">
+              ৳{sale.changeAmount.toFixed(2)}
+            </span>
+          </div>
+          <div className="text-right text-xs text-slate-500">
+            <div>Paid: <strong className="text-slate-800">৳{sale.paidAmount.toFixed(2)}</strong></div>
+            <div>Total: <strong className="text-slate-800">৳{sale.total.toFixed(2)}</strong></div>
+          </div>
+        </div>
+
+        {/* Printable Thermal Receipt Container */}
+        <div className="p-5 max-h-[55vh] overflow-y-auto bg-slate-50 flex justify-center">
+          <div
+            id="printable-receipt"
+            className="w-full max-w-[340px] bg-white p-4 rounded-xl border border-dashed border-slate-300 shadow-sm font-mono text-xs text-slate-900"
+          >
+            {/* SuperShop Header */}
+            <div className="text-center pb-3 border-b border-dashed border-slate-300">
+              <div className="flex items-center justify-center gap-1.5 font-sans font-black text-base text-slate-900 tracking-tight">
+                <Store className="w-4 h-4 text-emerald-600" />
+                <span>ShopSphere SuperShop</span>
+              </div>
+              <p className="text-[10px] text-slate-500 mt-0.5">
+                Physical Retail & Departmental Store
+              </p>
+              <p className="text-[10px] text-slate-500">
+                Plot 12, Main Road, Mirpur-10, Dhaka
+              </p>
+              <p className="text-[10px] text-slate-500">
+                Hotline: +880 1700-000000
+              </p>
+            </div>
+
+            {/* Receipt Metadata */}
+            <div className="py-2.5 border-b border-dashed border-slate-300 text-[11px] space-y-1">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Invoice:</span>
+                <span className="font-bold">{sale.invoiceNo}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Date & Time:</span>
+                <span>{formattedDate}, {formattedTime}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Cashier:</span>
+                <span className="font-semibold">{cashierName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Payment:</span>
+                <span className="uppercase font-bold text-emerald-700">{sale.paymentMethod}</span>
+              </div>
+            </div>
+
+            {/* Itemized Products Table */}
+            <div className="py-2.5 border-b border-dashed border-slate-300">
+              <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase mb-1.5">
+                <span>Item</span>
+                <span>Total</span>
+              </div>
+              <div className="space-y-1.5">
+                {sale.items.map((item, index) => (
+                  <div key={index} className="text-[11px]">
+                    <div className="font-bold text-slate-800 line-clamp-1">{item.name}</div>
+                    <div className="flex justify-between text-slate-500 text-[10px] pl-1">
+                      <span>
+                        {item.qty} {item.unit} x ৳{item.unitPrice.toFixed(2)}
+                      </span>
+                      <span className="font-bold text-slate-900">
+                        ৳{item.subtotal.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bill Summary */}
+            <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1 font-bold">
+              <div className="flex justify-between font-normal text-slate-600">
+                <span>Subtotal:</span>
+                <span>৳{sale.subtotal.toFixed(2)}</span>
+              </div>
+              {sale.discount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Discount:</span>
+                  <span>-৳{sale.discount.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm font-black pt-1 border-t border-slate-200 text-slate-900">
+                <span>GRAND TOTAL:</span>
+                <span>৳{sale.total.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-normal text-slate-600 pt-1">
+                <span>Tendered ({sale.paymentMethod}):</span>
+                <span>৳{sale.paidAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-emerald-800 font-extrabold">
+                <span>Change Given:</span>
+                <span>৳{sale.changeAmount.toFixed(2)}</span>
+              </div>
+            </div>
+
+            {/* Receipt Footer */}
+            <div className="text-center pt-3 text-[10px] text-slate-500 space-y-1">
+              <p className="font-bold text-slate-700">
+                Thank you for shopping at ShopSphere!
+              </p>
+              <p>Items returnable within 24 hours with receipt</p>
+              <div className="pt-1.5 font-mono tracking-widest text-[9px] text-slate-400">
+                * {sale.invoiceNo} *
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Action Buttons */}
+        <div className="p-4 bg-white border-t border-slate-100 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow-sm transition-all"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Receipt</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNewSale}
+            className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all"
+          >
+            <span>Next Customer</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

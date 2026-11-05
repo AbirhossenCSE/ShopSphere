@@ -35,3 +35,4 @@ export const voidSaleSchema = z.object({
     .min(3, 'Void reason must be at least 3 characters long')
     .max(255, 'Void reason cannot exceed 255 characters'),
 });
+
