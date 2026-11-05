@@ -23,7 +23,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
     const path = location.pathname;
     if (path === '/') return 'Store Overview';
     if (path.startsWith('/products')) return 'Products & Inventory';
-    if (path.startsWith('/suppliers')) return 'Suppliers & Restock Orders';
+    if (path.startsWith('/suppliers')) {
+      const search = new URLSearchParams(location.search);
+      if (search.get('tab') === 'suppliers') return 'Suppliers Directory';
+      return 'Purchase Orders & Restock';
+    }
     if (path.startsWith('/staff')) return 'Staff & Salesmen Management';
     if (path.startsWith('/pos')) return 'POS Billing Counter';
     if (path.startsWith('/login')) return 'Sign In';

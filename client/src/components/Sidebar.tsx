@@ -20,6 +20,7 @@ import {
   UserCheck, 
   FolderPlus,
   Truck,
+  Building2,
   X
 } from 'lucide-react';
 
@@ -45,10 +46,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
 
+  // Accordion state for Suppliers & Restock sub-menu
+  const isSuppliersActive = location.pathname.startsWith('/suppliers');
+  const [isSuppliersMenuOpen, setIsSuppliersMenuOpen] = useState<boolean>(true);
+  const [supplierCount, setSupplierCount] = useState<number>(0);
+  const [pendingPoCount, setPendingPoCount] = useState<number>(0);
+
   const currentTab = searchParams.get('tab') || 'catalog';
   const currentCategory = searchParams.get('category') || '';
+  const currentPoTab = searchParams.get('tab') || 'orders';
 
-  // Load categories and low stock count for sub-menus
+  // Load categories, low stock, suppliers and PO counts for sub-menus
   useEffect(() => {
     if (!isAuthenticated) return;
 
@@ -60,6 +68,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       api.get('/inventory/low-stock')
         .then((res) => {
           setLowStockCount(res.data.data?.totalAlerts || 0);
+        })
+        .catch(() => {});
+
+      api.get('/suppliers')
+        .then((res) => {
+          setSupplierCount(res.data.data?.length || 0);
+        })
+        .catch(() => {});
+
+      api.get('/purchase-orders', { params: { status: 'ordered', limit: 1 } })
+        .then((res) => {
+          setPendingPoCount(res.data.data?.pagination?.total || 0);
         })
         .catch(() => {});
     }
@@ -255,20 +275,84 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             )}
 
-            {/* 3. Suppliers & Restock (Owner only) */}
+            {/* 3. Suppliers & Restock (COLLAPSIBLE MAIN MENU - Owner only) */}
             {isOwner && (
-              <Link
-                to="/suppliers"
-                onClick={onClose}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                  isActive('/suppliers')
-                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Truck className="w-4 h-4 text-emerald-600" />
-                <span>Suppliers & Restock</span>
-              </Link>
+              <div className="space-y-1">
+                {/* Main Menu Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsSuppliersMenuOpen(!isSuppliersMenuOpen)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                    isSuppliersActive
+                      ? 'bg-slate-100 text-slate-900 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Truck className="w-4 h-4 text-emerald-600" />
+                    <span>Suppliers & Restock</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {pendingPoCount > 0 && (
+                      <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        {pendingPoCount}
+                      </span>
+                    )}
+                    {isSuppliersMenuOpen ? (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
+
+                {/* Sub-menu Items (Expands when clicked) */}
+                {isSuppliersMenuOpen && (
+                  <div className="pl-6 pr-2 py-1 space-y-1 border-l-2 border-slate-100 ml-4 animate-in fade-in slide-in-from-top-1 duration-150">
+                    {/* Sub 1: Purchase Orders */}
+                    <Link
+                      to="/suppliers?tab=orders"
+                      onClick={onClose}
+                      className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isSuppliersActive && currentPoTab === 'orders'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Boxes className="w-3.5 h-3.5" />
+                        <span>Purchase Orders</span>
+                      </div>
+                      {pendingPoCount > 0 && (
+                        <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                          {pendingPoCount}
+                        </span>
+                      )}
+                    </Link>
+
+                    {/* Sub 2: Suppliers Directory */}
+                    <Link
+                      to="/suppliers?tab=suppliers"
+                      onClick={onClose}
+                      className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isSuppliersActive && currentPoTab === 'suppliers'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Suppliers Directory</span>
+                      </div>
+                      {supplierCount > 0 && (
+                        <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                          {supplierCount}
+                        </span>
+                      )}
+                    </Link>
+                  </div>
+                )}
+              </div>
             )}
 
             {/* 4. POS Billing */}

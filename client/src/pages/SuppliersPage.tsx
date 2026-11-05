@@ -608,91 +608,73 @@ export const SuppliersPage: React.FC = () => {
         </div>
       )}
 
-      {/* Page Header */}
+      {/* Dynamic Page Header based on Active Sidebar Sub-menu */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold shadow-sm">
-              <Truck className="w-6 h-6" />
+              {currentTab === 'suppliers' ? (
+                <Building2 className="w-6 h-6" />
+              ) : (
+                <Truck className="w-6 h-6" />
+              )}
             </div>
             <div>
               <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Suppliers & Purchase Orders
+                {currentTab === 'suppliers'
+                  ? 'Suppliers Directory'
+                  : 'Purchase Orders (Restock)'}
               </h1>
               <p className="text-sm text-slate-500 font-medium">
-                Vendor management, 1-click restock purchase orders, and goods receiving with automatic ledger updates
+                {currentTab === 'suppliers'
+                  ? 'Manage registered vendor profiles, contact details, and warehouse addresses'
+                  : 'Vendor restock orders, in-transit deliveries, and goods receiving with automatic ledger updates'}
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleOpenAddSupplier}
-            className="flex items-center gap-2 bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all"
-          >
-            <Building2 className="w-4 h-4 text-slate-500" />
-            <span>+ Add Supplier</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleOpenCreatePo()}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Purchase Order</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-        <button
-          type="button"
-          onClick={() => handleTabChange('orders')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all ${
-            currentTab === 'orders'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Boxes className="w-4 h-4" />
-          <span>Purchase Orders</span>
-          {poStats.pendingOrders > 0 && (
-            <span
-              className={`text-xs px-2 py-0.5 rounded-full font-black ${
-                currentTab === 'orders'
-                  ? 'bg-emerald-800 text-emerald-100'
-                  : 'bg-amber-100 text-amber-800'
-              }`}
-            >
-              {poStats.pendingOrders} pending
-            </span>
+          {currentTab === 'suppliers' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => handleOpenCreatePo()}
+                className="flex items-center gap-2 bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all"
+              >
+                <Plus className="w-4 h-4 text-slate-500" />
+                <span>Create PO</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenAddSupplier}
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
+              >
+                <Building2 className="w-4 h-4" />
+                <span>+ Add Supplier</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleOpenAddSupplier}
+                className="flex items-center gap-2 bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all"
+              >
+                <Building2 className="w-4 h-4 text-slate-500" />
+                <span>+ Add Supplier</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenCreatePo()}
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Purchase Order</span>
+              </button>
+            </>
           )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabChange('suppliers')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all ${
-            currentTab === 'suppliers'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>Suppliers Directory</span>
-          <span
-            className={`text-xs px-2 py-0.5 rounded-full font-black ${
-              currentTab === 'suppliers'
-                ? 'bg-emerald-800 text-emerald-100'
-                : 'bg-slate-200 text-slate-700'
-            }`}
-          >
-            {suppliers.length}
-          </span>
-        </button>
+        </div>
       </div>
 
       {/* ========================================================================= */}
@@ -1789,3 +1771,4 @@ export const SuppliersPage: React.FC = () => {
 };
 
 export default SuppliersPage;
+
