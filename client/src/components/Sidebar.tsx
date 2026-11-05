@@ -19,6 +19,7 @@ import {
   ShieldCheck, 
   UserCheck, 
   FolderPlus,
+  Truck,
   X
 } from 'lucide-react';
 
@@ -254,7 +255,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             )}
 
-            {/* 3. POS Billing */}
+            {/* 3. Suppliers & Restock (Owner only) */}
+            {isOwner && (
+              <Link
+                to="/suppliers"
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  isActive('/suppliers')
+                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Truck className="w-4 h-4 text-emerald-600" />
+                <span>Suppliers & Restock</span>
+              </Link>
+            )}
+
+            {/* 4. POS Billing */}
             {isAuthenticated && (
               <Link
                 to="/pos"

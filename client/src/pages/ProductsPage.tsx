@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { 
@@ -24,11 +24,13 @@ import {
   PackageX,
   ChevronLeft,
   ChevronRight,
-  FolderPlus
+  FolderPlus,
+  Truck
 } from 'lucide-react';
 
 export const ProductsPage: React.FC = () => {
   const { isOwner } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Sync active tab & category filter with URL search params from Sidebar
@@ -644,15 +646,28 @@ export const ProductsPage: React.FC = () => {
                             +{item.suggestedRestockQty} {item.unit}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-right">
+                        <td className="px-6 py-4 text-right space-x-2">
                           <button
+                            type="button"
                             onClick={() => {
                               setAdjustingProduct(item);
                               setAdjustForm({ direction: 'add', quantity: item.suggestedRestockQty, reason: 'Restock addition' });
                             }}
-                            className="text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800"
+                            className="text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"
+                            title="Manual Ledger Adjustment"
                           >
-                            Quick Restock
+                            Manual Adjust
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigate(`/suppliers?tab=orders&action=create&productId=${item._id}`);
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition-all"
+                            title="Issue Restock Purchase Order to Supplier"
+                          >
+                            <Truck className="w-3.5 h-3.5" />
+                            <span>Restock PO</span>
                           </button>
                         </td>
                       </tr>

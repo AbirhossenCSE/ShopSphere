@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { StaffManagementPage } from './pages/StaffManagementPage';
 import { ProductsPage } from './pages/ProductsPage';
+import { SuppliersPage } from './pages/SuppliersPage';
 
 export const App: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -47,6 +48,16 @@ export const App: React.FC = () => {
                   element={
                     <ProtectedRoute requiredRole="owner">
                       <StaffManagementPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Suppliers & Restock Orders (Owner only) */}
+                <Route
+                  path="/suppliers"
+                  element={
+                    <ProtectedRoute requiredRole="owner">
+                      <SuppliersPage />
                     </ProtectedRoute>
                   }
                 />
