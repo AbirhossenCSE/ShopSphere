@@ -64,3 +64,4 @@ auditLogSchema.index({ action: 1, createdAt: -1 });
 auditLogSchema.index({ entity: 1, entityId: 1 });
 
 export const AuditLog: Model<IAuditLog> = mongoose.model<IAuditLog>('AuditLog', auditLogSchema);
+

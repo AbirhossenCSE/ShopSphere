@@ -10,3 +10,4 @@ router.use(requireAuth, requireOwner);
 router.get('/', getAuditLogs);
 
 export default router;
+

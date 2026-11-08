@@ -34,3 +34,4 @@ export async function logAudit(params: LogAuditParams): Promise<void> {
     console.error('[AuditLogger Error]: Failed to create audit log', error);
   }
 }
+

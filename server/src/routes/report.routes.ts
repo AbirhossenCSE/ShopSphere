@@ -18,3 +18,4 @@ router.get('/best-sellers', getBestSellersReport);
 router.get('/slow-moving', getSlowMovingReport);
 
 export default router;
+

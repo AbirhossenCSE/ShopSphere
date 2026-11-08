@@ -10,6 +10,7 @@ import { StaffManagementPage } from './pages/StaffManagementPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { PosBillingPage } from './pages/PosBillingPage';
+import { DashboardPage } from './pages/DashboardPage';
 
 export const App: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -30,7 +31,16 @@ export const App: React.FC = () => {
             
             <main className="flex-1 overflow-y-auto">
               <Routes>
-                <Route path="/" element={<HomePage />} />
+                {/* Store Overview & Analytics Dashboard */}
+                <Route
+                  path="/"
+                  element={
+                    <ProtectedRoute>
+                      <DashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/welcome" element={<HomePage />} />
                 <Route path="/login" element={<LoginPage />} />
 
                 {/* Products & Inventory (Protected for all authenticated staff) */}
