@@ -43,6 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Accordion state for Products & Inventory sub-menu
   const isProductsActive = location.pathname.startsWith('/products');
   const [isProductsMenuOpen, setIsProductsMenuOpen] = useState<boolean>(true);
+  const [isCategoriesMenuOpen, setIsCategoriesMenuOpen] = useState<boolean>(false);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
 
@@ -235,40 +236,62 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       </Link>
                     )}
 
-                    {/* Sub 4: Categories Sub-Section */}
-                    <div className="pt-2 mt-2 border-t border-slate-100">
-                      <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        <span>Categories</span>
-                        {isOwner && onOpenCategoryModal && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenCategoryModal();
-                            }}
-                            className="text-emerald-600 hover:text-emerald-700 p-0.5"
-                            title="Add New Category"
-                          >
-                            <FolderPlus className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
+                    {/* Sub 4: Categories Sub-Section (Collapsible, Initially Collapsed) */}
+                    <div className="pt-2 mt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setIsCategoriesMenuOpen(!isCategoriesMenuOpen)}
+                        className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors group"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span>Categories</span>
+                          {categories.length > 0 && (
+                            <span className="text-[9px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.2 rounded-full">
+                              {categories.length}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {isOwner && onOpenCategoryModal && (
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenCategoryModal();
+                              }}
+                              className="text-emerald-600 hover:text-emerald-700 p-0.5"
+                              title="Add New Category"
+                            >
+                              <FolderPlus className="w-3 h-3" />
+                            </span>
+                          )}
+                          {isCategoriesMenuOpen ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600" />
+                          )}
+                        </div>
+                      </button>
 
-                      {categories.map((cat) => (
-                        <Link
-                          key={cat._id}
-                          to={`/products?tab=catalog&category=${cat._id}`}
-                          onClick={onClose}
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors ${
-                            isProductsActive && currentCategory === cat._id
-                              ? 'bg-slate-100 text-emerald-800 font-bold'
-                              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                          }`}
-                        >
-                          <Tag className="w-3 h-3 text-slate-400" />
-                          <span className="truncate">{cat.name}</span>
-                        </Link>
-                      ))}
+                      {/* Expandable Category List */}
+                      {isCategoriesMenuOpen && (
+                        <div className="space-y-0.5 mt-1 animate-in fade-in slide-in-from-top-1 duration-150">
+                          {categories.map((cat) => (
+                            <Link
+                              key={cat._id}
+                              to={`/products?tab=catalog&category=${cat._id}`}
+                              onClick={onClose}
+                              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors ${
+                                isProductsActive && currentCategory === cat._id
+                                  ? 'bg-slate-100 text-emerald-800 font-bold'
+                                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                              }`}
+                            >
+                              <Tag className="w-3 h-3 text-slate-400 flex-shrink-0" />
+                              <span className="truncate">{cat.name}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

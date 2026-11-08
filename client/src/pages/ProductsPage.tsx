@@ -17,7 +17,7 @@ import {
   Edit2, 
   SlidersHorizontal, 
   History, 
-  CheckCircle, 
+  CheckCircle2, 
   X, 
   AlertCircle,
   PackageCheck,
@@ -25,7 +25,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderPlus,
-  Truck
+  Truck,
+  RotateCcw
 } from 'lucide-react';
 
 export const ProductsPage: React.FC = () => {
@@ -164,6 +165,7 @@ export const ProductsPage: React.FC = () => {
 
   useEffect(() => {
     fetchCategories();
+    fetchLowStock();
   }, []);
 
   useEffect(() => {
@@ -232,6 +234,7 @@ export const ProductsPage: React.FC = () => {
       }
       setIsProductModalOpen(false);
       fetchProducts(page);
+      fetchLowStock();
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
       setFormError(err.response?.data?.message || 'Failed to save product');
@@ -279,6 +282,7 @@ export const ProductsPage: React.FC = () => {
       setAdjustingProduct(null);
       setAdjustForm({ direction: 'deduct', quantity: 1, reason: '' });
       fetchProducts(page);
+      fetchLowStock();
       if (activeTab === 'low-stock') fetchLowStock();
       if (activeTab === 'movements') fetchMovements();
       setTimeout(() => setSuccessMessage(null), 4000);
@@ -298,16 +302,16 @@ export const ProductsPage: React.FC = () => {
       return {
         title: 'Low Stock Alerts',
         subtitle: 'Products at or below reorder threshold with suggested replenishment quantities',
-        icon: <AlertTriangle className="w-6 h-6" />,
-        iconBg: 'bg-amber-100 text-amber-700',
+        icon: <AlertTriangle className="w-6 h-6 text-amber-600" />,
+        iconBg: 'bg-amber-50 text-amber-600',
       };
     }
     if (activeTab === 'movements') {
       return {
         title: 'Stock Movement Ledger',
-        subtitle: 'Immutable audit trail of all inventory sales, additions, and damage adjustments',
-        icon: <History className="w-6 h-6" />,
-        iconBg: 'bg-blue-100 text-blue-700',
+        subtitle: 'Immutable audit trail of all inventory counter sales, additions, and damage adjustments',
+        icon: <History className="w-6 h-6 text-blue-600" />,
+        iconBg: 'bg-blue-50 text-blue-600',
       };
     }
     return {
@@ -315,25 +319,43 @@ export const ProductsPage: React.FC = () => {
       subtitle: activeCategoryObj 
         ? `Browsing items in "${activeCategoryObj.name}" category`
         : 'Live stock tracking, retail pricing, and catalog search',
-      icon: <Boxes className="w-6 h-6" />,
-      iconBg: 'bg-emerald-100 text-emerald-700',
+      icon: <Boxes className="w-6 h-6 text-emerald-600" />,
+      iconBg: 'bg-emerald-50 text-emerald-600',
     };
   };
 
   const headerInfo = getHeaderInfo();
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
-      {/* Dynamic Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div>
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-150">
+      {/* Success Notification Alert */}
+      {successMessage && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center justify-between text-sm font-semibold shadow-sm animate-in fade-in">
           <div className="flex items-center gap-2.5">
-            <div className={`w-10 h-10 rounded-xl ${headerInfo.iconBg} flex items-center justify-center`}>
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <span>{successMessage}</span>
+          </div>
+          <button
+            onClick={() => setSuccessMessage(null)}
+            className="text-emerald-600 hover:text-emerald-800 p-1"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Dynamic Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className={`w-12 h-12 rounded-2xl ${headerInfo.iconBg} flex items-center justify-center font-bold shadow-sm`}>
               {headerInfo.icon}
             </div>
             <div>
-              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">{headerInfo.title}</h1>
-              <p className="text-xs text-slate-500 font-medium">
+              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                {headerInfo.title}
+              </h1>
+              <p className="text-sm text-slate-500 font-medium">
                 {headerInfo.subtitle}
               </p>
             </div>
@@ -341,21 +363,23 @@ export const ProductsPage: React.FC = () => {
         </div>
 
         {isOwner && activeTab === 'catalog' && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => {
                 setFormError(null);
                 setIsCategoryModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-sm transition-all"
+              className="flex items-center gap-2 bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all"
             >
               <FolderPlus className="w-4 h-4 text-slate-500" />
               <span>New Category</span>
             </button>
 
             <button
+              type="button"
               onClick={openCreateProductModal}
-              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-md shadow-emerald-600/20 text-xs transition-all"
+              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>Add Product</span>
@@ -364,55 +388,123 @@ export const ProductsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Success Notification */}
-      {successMessage && (
-        <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3">
-          <CheckCircle className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-          <span className="font-medium">{successMessage}</span>
+      {/* Summary KPI Stat Cards (Matching SuppliersPage & Dashboard aesthetic) */}
+      {activeTab === 'catalog' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                Total Products
+              </p>
+              <h3 className="text-2xl font-black text-slate-900 mt-1">
+                {totalProducts}
+              </h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+              <Boxes className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
+                Healthy Stock
+              </p>
+              <h3 className="text-2xl font-black text-emerald-700 mt-1">
+                {Math.max(0, totalProducts - lowStockData.totalAlerts)}
+              </h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <PackageCheck className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div
+            onClick={() => {
+              setStockStatus('low_stock');
+              setPage(1);
+            }}
+            className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-amber-300 transition-all"
+          >
+            <div>
+              <p className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                Low Stock Alerts
+              </p>
+              <h3 className="text-2xl font-black text-amber-700 mt-1">
+                {lowStockData.lowStockCount}
+              </h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+          </div>
+
+          <div
+            onClick={() => {
+              setStockStatus('out_of_stock');
+              setPage(1);
+            }}
+            className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-rose-300 transition-all"
+          >
+            <div>
+              <p className="text-xs font-bold text-rose-600 uppercase tracking-wider">
+                Out of Stock
+              </p>
+              <h3 className="text-2xl font-black text-rose-700 mt-1">
+                {lowStockData.outOfStockCount}
+              </h3>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <PackageX className="w-6 h-6" />
+            </div>
+          </div>
         </div>
       )}
 
       {/* Category Filter Active Indicator Banner */}
       {selectedCategory && activeTab === 'catalog' && (
-        <div className="mb-5 p-3 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs">
+        <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
-            <Tag className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Filtering by category:</span>
+            <Tag className="w-4 h-4 text-emerald-600" />
+            <span className="text-slate-600">Filtering by category:</span>
             <strong className="text-slate-900 font-bold">{activeCategoryObj?.name || 'Selected Category'}</strong>
           </div>
           <button
             onClick={() => handleCategoryChange('')}
-            className="text-xs font-bold text-slate-500 hover:text-slate-800 underline"
+            className="text-xs font-bold text-emerald-700 hover:text-emerald-900 underline"
           >
             Clear Filter (Show All)
           </button>
         </div>
       )}
 
-      {/* TAB 1: PRODUCT CATALOG */}
+      {/* ========================================================================= */}
+      {/* TAB 1: PRODUCT CATALOG                                                    */}
+      {/* ========================================================================= */}
       {activeTab === 'catalog' && (
-        <div>
-          {/* Filters & Search Toolbar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 mb-6 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
-            <form onSubmit={handleSearchSubmit} className="relative w-full md:w-72">
+        <div className="space-y-6">
+          {/* Filters & Search Toolbar (Single Unified Card) */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            {/* Search Input */}
+            <form onSubmit={handleSearchSubmit} className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name or SKU / Barcode..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
+                className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all placeholder:text-slate-400 text-slate-800"
               />
             </form>
 
-            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+            <div className="flex items-center gap-2.5 flex-wrap">
               {/* Category Dropdown */}
               <select
                 value={selectedCategory}
                 onChange={(e) => handleCategoryChange(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
               >
-                <option value="">All Categories</option>
+                <option value="">All Categories ({categories.length})</option>
                 {categories.map((c) => (
                   <option key={c._id} value={c._id}>
                     {c.name}
@@ -420,22 +512,27 @@ export const ProductsPage: React.FC = () => {
                 ))}
               </select>
 
-              {/* Stock Status Filter Buttons */}
+              {/* Stock Status Pills */}
               <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                {(['all', 'in_stock', 'low_stock', 'out_of_stock'] as const).map((status) => (
+                {[
+                  { key: 'all', label: 'All' },
+                  { key: 'in_stock', label: 'In Stock' },
+                  { key: 'low_stock', label: 'Low Stock' },
+                  { key: 'out_of_stock', label: 'Out of Stock' },
+                ].map((st) => (
                   <button
-                    key={status}
+                    key={st.key}
                     onClick={() => {
-                      setStockStatus(status);
+                      setStockStatus(st.key as any);
                       setPage(1);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition-all ${
-                      stockStatus === status
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      stockStatus === st.key
                         ? 'bg-white text-slate-900 shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {status.replace('_', ' ')}
+                    {st.label}
                   </button>
                 ))}
               </div>
@@ -454,62 +551,77 @@ export const ProductsPage: React.FC = () => {
                 <Boxes className="w-12 h-12 text-slate-300 mx-auto mb-2" />
                 <h3 className="text-base font-bold text-slate-700">No products found</h3>
                 <p className="text-xs text-slate-400 mt-1">Try tweaking your search or filter criteria.</p>
+                {(searchQuery || selectedCategory || stockStatus !== 'all') && (
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      handleCategoryChange('');
+                      setStockStatus('all');
+                      setPage(1);
+                    }}
+                    className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Filters</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm text-slate-600">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="px-6 py-4">Product & SKU</th>
-                      <th className="px-6 py-4">Category</th>
-                      <th className="px-6 py-4">Unit</th>
-                      <th className="px-6 py-4">Selling Price</th>
-                      {isOwner && <th className="px-6 py-4">Purchase Cost</th>}
-                      <th className="px-6 py-4">Current Stock</th>
-                      {isOwner && <th className="px-6 py-4 text-right">Actions</th>}
+                      <th className="px-6 py-4">PRODUCT & SKU</th>
+                      <th className="px-6 py-4">CATEGORY</th>
+                      <th className="px-6 py-4">UNIT</th>
+                      <th className="px-6 py-4">SELLING PRICE</th>
+                      {isOwner && <th className="px-6 py-4">PURCHASE COST</th>}
+                      <th className="px-6 py-4">CURRENT STOCK</th>
+                      {isOwner && <th className="px-6 py-4 text-right">ACTIONS</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {products.map((p) => {
                       const isOutOfStock = p.stock <= 0;
                       const isLowStock = p.stock > 0 && p.stock <= p.minStock;
+                      const categoryName = typeof p.category === 'object' ? p.category.name : 'Category';
 
                       return (
-                        <tr key={p._id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr key={p._id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="px-6 py-4">
-                            <div className="font-bold text-slate-900">{p.name}</div>
-                            <div className="text-xs font-mono text-slate-400">SKU: {p.sku}</div>
+                            <div className="font-bold text-slate-900 text-sm">{p.name}</div>
+                            <div className="text-xs font-mono text-slate-400 mt-0.5">SKU: {p.sku}</div>
                           </td>
                           <td className="px-6 py-4">
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
                               <Tag className="w-3 h-3 text-slate-400" />
-                              {typeof p.category === 'object' ? p.category.name : 'Category'}
+                              <span>{categoryName}</span>
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-xs font-bold uppercase text-slate-600">
+                          <td className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">
                             {p.unit}
                           </td>
-                          <td className="px-6 py-4 font-bold text-slate-900">
+                          <td className="px-6 py-4 font-bold text-slate-900 text-sm">
                             ৳{p.sellingPrice.toFixed(2)}
                           </td>
                           {isOwner && (
-                            <td className="px-6 py-4 text-xs font-medium text-slate-500">
+                            <td className="px-6 py-4 text-sm font-medium text-slate-500">
                               {p.purchasePrice !== undefined ? `৳${p.purchasePrice.toFixed(2)}` : '—'}
                             </td>
                           )}
                           <td className="px-6 py-4">
                             {isOutOfStock ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                 <PackageX className="w-3.5 h-3.5" />
                                 Out of Stock (0)
                               </span>
                             ) : isLowStock ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                 <AlertTriangle className="w-3.5 h-3.5" />
                                 Low ({p.stock} {p.unit})
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <PackageCheck className="w-3.5 h-3.5" />
                                 {p.stock} {p.unit}
                               </span>
@@ -517,24 +629,37 @@ export const ProductsPage: React.FC = () => {
                           </td>
                           {isOwner && (
                             <td className="px-6 py-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                {/* Manual Adjustment Modal Button */}
+                              <div className="flex items-center justify-end gap-1">
+                                {(isLowStock || isOutOfStock) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      navigate(`/suppliers?tab=orders&action=create&productId=${p._id}`)
+                                    }
+                                    className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                                    title="Create Restock Purchase Order"
+                                  >
+                                    <Truck className="w-4 h-4" />
+                                  </button>
+                                )}
+
                                 <button
+                                  type="button"
                                   onClick={() => {
                                     setAdjustingProduct(p);
                                     setAdjustForm({ direction: 'deduct', quantity: 1, reason: '' });
                                     setFormError(null);
                                   }}
-                                  className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                  title="Adjust Stock (Damage/Correction)"
+                                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                  title="Adjust Stock (Damage / Recount)"
                                 >
                                   <SlidersHorizontal className="w-4 h-4" />
                                 </button>
 
-                                {/* Edit Product Button */}
                                 <button
+                                  type="button"
                                   onClick={() => openEditProductModal(p)}
-                                  className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                                  className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
                                   title="Edit Product"
                                 >
                                   <Edit2 className="w-4 h-4" />
@@ -552,23 +677,24 @@ export const ProductsPage: React.FC = () => {
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="px-6 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <div className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 bg-slate-50/50">
                 <div>
                   Showing page <span className="font-bold text-slate-800">{page}</span> of{' '}
-                  <span className="font-bold text-slate-800">{totalPages}</span>
+                  <span className="font-bold text-slate-800">{totalPages}</span> (
+                  <span className="font-semibold text-slate-700">{totalProducts} total products</span>)
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     disabled={page <= 1}
                     onClick={() => fetchProducts(page - 1)}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <button
                     disabled={page >= totalPages}
                     onClick={() => fetchProducts(page + 1)}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -579,7 +705,9 @@ export const ProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: LOW STOCK ALERTS */}
+      {/* ========================================================================= */}
+      {/* TAB 2: LOW STOCK ALERTS                                                   */}
+      {/* ========================================================================= */}
       {activeTab === 'low-stock' && isOwner && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -612,7 +740,7 @@ export const ProductsPage: React.FC = () => {
               <div className="py-16 text-center text-slate-500 text-sm">Loading alerts...</div>
             ) : [...lowStockData.outOfStock, ...lowStockData.lowStock].length === 0 ? (
               <div className="py-16 text-center text-slate-500">
-                <CheckCircle className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
                 <h4 className="text-base font-bold text-slate-700">All Stock Levels Healthy!</h4>
                 <p className="text-xs text-slate-400 mt-1">No products are currently at or below their alert threshold.</p>
               </div>
@@ -621,11 +749,11 @@ export const ProductsPage: React.FC = () => {
                 <table className="w-full text-left text-sm text-slate-600">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                     <tr>
-                      <th className="px-6 py-4">Product Name</th>
-                      <th className="px-6 py-4">Current Stock</th>
-                      <th className="px-6 py-4">Min Alert Level</th>
-                      <th className="px-6 py-4">Suggested Restock Qty</th>
-                      <th className="px-6 py-4 text-right">Action</th>
+                      <th className="px-6 py-4">PRODUCT NAME</th>
+                      <th className="px-6 py-4">CURRENT STOCK</th>
+                      <th className="px-6 py-4">MIN ALERT LEVEL</th>
+                      <th className="px-6 py-4">SUGGESTED RESTOCK QTY</th>
+                      <th className="px-6 py-4 text-right">ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -654,7 +782,6 @@ export const ProductsPage: React.FC = () => {
                               setAdjustForm({ direction: 'add', quantity: item.suggestedRestockQty, reason: 'Restock addition' });
                             }}
                             className="text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"
-                            title="Manual Ledger Adjustment"
                           >
                             Manual Adjust
                           </button>
@@ -664,7 +791,6 @@ export const ProductsPage: React.FC = () => {
                               navigate(`/suppliers?tab=orders&action=create&productId=${item._id}`);
                             }}
                             className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition-all"
-                            title="Issue Restock Purchase Order to Supplier"
                           >
                             <Truck className="w-3.5 h-3.5" />
                             <span>Restock PO</span>
@@ -680,7 +806,9 @@ export const ProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: STOCK LEDGER / MOVEMENTS */}
+      {/* ========================================================================= */}
+      {/* TAB 3: STOCK LEDGER / MOVEMENTS                                           */}
+      {/* ========================================================================= */}
       {activeTab === 'movements' && isOwner && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
@@ -700,13 +828,13 @@ export const ProductsPage: React.FC = () => {
               <table className="w-full text-left text-sm text-slate-600">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                   <tr>
-                    <th className="px-6 py-4">Timestamp</th>
-                    <th className="px-6 py-4">Product</th>
-                    <th className="px-6 py-4">Type</th>
-                    <th className="px-6 py-4">Qty Change</th>
-                    <th className="px-6 py-4">Balance After</th>
-                    <th className="px-6 py-4">Reason / Notes</th>
-                    <th className="px-6 py-4">Initiated By</th>
+                    <th className="px-6 py-4">TIMESTAMP</th>
+                    <th className="px-6 py-4">PRODUCT</th>
+                    <th className="px-6 py-4">TYPE</th>
+                    <th className="px-6 py-4">QTY CHANGE</th>
+                    <th className="px-6 py-4">BALANCE AFTER</th>
+                    <th className="px-6 py-4">REASON / NOTES</th>
+                    <th className="px-6 py-4">INITIATED BY</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
@@ -749,7 +877,9 @@ export const ProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 1: ADD / EDIT PRODUCT */}
+      {/* ========================================================================= */}
+      {/* MODAL 1: ADD / EDIT PRODUCT                                               */}
+      {/* ========================================================================= */}
       {isProductModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
@@ -907,7 +1037,9 @@ export const ProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 2: CREATE CATEGORY */}
+      {/* ========================================================================= */}
+      {/* MODAL 2: CREATE CATEGORY                                                  */}
+      {/* ========================================================================= */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
@@ -948,7 +1080,7 @@ export const ProductsPage: React.FC = () => {
                 ></textarea>
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(false)}
@@ -969,73 +1101,68 @@ export const ProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 3: MANUAL STOCK ADJUSTMENT (DAMAGE / CORRECTION) */}
+      {/* ========================================================================= */}
+      {/* MODAL 3: MANUAL STOCK ADJUSTMENT                                          */}
+      {/* ========================================================================= */}
       {adjustingProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-5 h-5 text-amber-600" />
-                <h3 className="text-base font-bold text-slate-900">Manual Stock Adjustment</h3>
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Adjust Stock</h3>
+                <p className="text-xs text-slate-500">{adjustingProduct.name}</p>
               </div>
               <button onClick={() => setAdjustingProduct(null)} className="text-slate-400 hover:text-slate-600 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 mb-4 text-xs">
-              <span className="text-slate-500 block">Product:</span>
-              <span className="font-bold text-slate-900 text-sm">{adjustingProduct.name}</span>
-              <div className="text-slate-600 mt-1">
-                Current Stock: <strong className="text-emerald-700">{adjustingProduct.stock} {adjustingProduct.unit}</strong>
-              </div>
+            <div className="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+              <span className="text-slate-500 font-medium">Current Stock:</span>
+              <span className="font-bold text-slate-900">{adjustingProduct.stock} {adjustingProduct.unit}</span>
             </div>
 
             {formError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{formError}</span>
+              <div className="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {formError}
               </div>
             )}
 
-            <form onSubmit={handleAdjustStock} className="space-y-4 text-xs">
+            <form onSubmit={handleAdjustStock} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold uppercase text-slate-600 mb-1.5">Adjustment Action</label>
+                <label className="block font-bold uppercase text-slate-600 mb-1">Adjustment Type</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setAdjustForm({ ...adjustForm, direction: 'deduct' })}
-                    className={`py-2 px-3 rounded-xl font-bold border transition-all ${
-                      adjustForm.direction === 'deduct'
-                        ? 'bg-rose-50 border-rose-300 text-rose-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    onClick={() => setAdjustForm({ ...adjustForm, direction: 'add' })}
+                    className={`py-2 rounded-xl font-bold border transition-all ${
+                      adjustForm.direction === 'add'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        : 'bg-white text-slate-600 border-slate-200'
                     }`}
                   >
-                    Deduct (-) Damage / Loss
+                    + Add Stock
                   </button>
-
                   <button
                     type="button"
-                    onClick={() => setAdjustForm({ ...adjustForm, direction: 'add' })}
-                    className={`py-2 px-3 rounded-xl font-bold border transition-all ${
-                      adjustForm.direction === 'add'
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    onClick={() => setAdjustForm({ ...adjustForm, direction: 'deduct' })}
+                    className={`py-2 rounded-xl font-bold border transition-all ${
+                      adjustForm.direction === 'deduct'
+                        ? 'bg-rose-50 text-rose-800 border-rose-300'
+                        : 'bg-white text-slate-600 border-slate-200'
                     }`}
                   >
-                    Add (+) Stock Addition
+                    - Deduct (Damage/Loss)
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold uppercase text-slate-600 mb-1">
-                  Quantity ({adjustingProduct.unit})
-                </label>
+                <label className="block font-bold uppercase text-slate-600 mb-1">Quantity</label>
                 <input
                   type="number"
+                  min="0.001"
                   step="0.01"
-                  min="0.01"
                   required
                   value={adjustForm.quantity}
                   onChange={(e) => setAdjustForm({ ...adjustForm, quantity: parseFloat(e.target.value) || 0 })}
@@ -1044,31 +1171,15 @@ export const ProductsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold uppercase text-slate-600 mb-1">
-                  Mandatory Reason <span className="text-rose-500">*</span>
-                </label>
+                <label className="block font-bold uppercase text-slate-600 mb-1">Reason</label>
                 <input
                   type="text"
                   required
+                  placeholder="e.g. Broken packaging, Physical recount"
                   value={adjustForm.reason}
                   onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })}
-                  placeholder="e.g. Expired date, broken packet, count correction..."
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
-
-                {/* Quick reason suggestions */}
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {['Damaged in storage', 'Expired date', 'Inventory audit count', 'Returned to vendor'].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setAdjustForm({ ...adjustForm, reason: s })}
-                      className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-600 transition-colors"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
@@ -1082,9 +1193,9 @@ export const ProductsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={actionLoading}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm disabled:opacity-50"
                 >
-                  {actionLoading ? 'Recording...' : 'Apply Stock Adjustment'}
+                  {actionLoading ? 'Adjusting...' : 'Save Adjustment'}
                 </button>
               </div>
             </form>
@@ -1094,3 +1205,5 @@ export const ProductsPage: React.FC = () => {
     </div>
   );
 };
+
+export default ProductsPage;

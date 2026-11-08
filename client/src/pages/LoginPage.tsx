@@ -13,45 +13,116 @@ import {
   ShieldCheck,
   UserCheck,
   Zap,
+  Receipt,
+  Boxes,
+  TrendingUp,
+  ShieldAlert,
+  Sparkles,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 
-const DEMO_ACCOUNTS = [
+interface DemoAccount {
+  role: 'owner' | 'salesman';
+  title: string;
+  subtitle: string;
+  email: string;
+  password: string;
+  badgeLabel: string;
+  theme: {
+    avatarBg: string;
+    border: string;
+    badgeBg: string;
+    badgeText: string;
+    btnBg: string;
+    btnHover: string;
+    btnText: string;
+    cardHoverBorder: string;
+    ring: string;
+  };
+}
+
+const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     role: 'owner',
-    title: 'SuperShop Owner (Admin)',
-    subtitle: 'Full Analytics & Store Control',
+    title: 'SuperShop Owner',
+    subtitle: 'Admin • Full Analytics & Stock Control',
     email: 'owner@shopsphere.com',
     password: 'owner123456',
+    badgeLabel: 'Owner • All Access',
+    theme: {
+      avatarBg: 'bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-emerald-500/20',
+      border: 'border-emerald-200/80',
+      badgeBg: 'bg-emerald-50 border border-emerald-200/60',
+      badgeText: 'text-emerald-800',
+      btnBg: 'bg-emerald-600',
+      btnHover: 'hover:bg-emerald-700',
+      btnText: 'text-white',
+      cardHoverBorder: 'hover:border-emerald-400 hover:shadow-emerald-500/5',
+      ring: 'focus:ring-emerald-500',
+    },
   },
   {
     role: 'salesman',
-    title: 'Salesman 1 (Day Shift)',
-    subtitle: 'Rafiqul Islam • POS Counter',
+    title: 'Rafiqul Islam',
+    subtitle: 'Salesman • Day Shift (POS Billing)',
     email: 'salesman1@shopsphere.com',
     password: 'salesman123456',
+    badgeLabel: 'Salesman • Day Shift',
+    theme: {
+      avatarBg: 'bg-gradient-to-tr from-sky-600 to-blue-500 text-white shadow-blue-500/20',
+      border: 'border-sky-200/80',
+      badgeBg: 'bg-sky-50 border border-sky-200/60',
+      badgeText: 'text-sky-800',
+      btnBg: 'bg-sky-600',
+      btnHover: 'hover:bg-sky-700',
+      btnText: 'text-white',
+      cardHoverBorder: 'hover:border-sky-400 hover:shadow-sky-500/5',
+      ring: 'focus:ring-sky-500',
+    },
   },
   {
     role: 'salesman',
-    title: 'Salesman 2 (Evening Shift)',
-    subtitle: 'Tanvir Hasan • POS Counter',
+    title: 'Tanvir Hasan',
+    subtitle: 'Salesman • Evening Shift (POS Billing)',
     email: 'salesman2@shopsphere.com',
     password: 'salesman123456',
+    badgeLabel: 'Salesman • Evening Shift',
+    theme: {
+      avatarBg: 'bg-gradient-to-tr from-indigo-600 to-purple-500 text-white shadow-indigo-500/20',
+      border: 'border-indigo-200/80',
+      badgeBg: 'bg-indigo-50 border border-indigo-200/60',
+      badgeText: 'text-indigo-800',
+      btnBg: 'bg-indigo-600',
+      btnHover: 'hover:bg-indigo-700',
+      btnText: 'text-white',
+      cardHoverBorder: 'hover:border-indigo-400 hover:shadow-indigo-500/5',
+      ring: 'focus:ring-indigo-500',
+    },
   },
 ];
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [authenticatingAccount, setAuthenticatingAccount] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dbConnected, setDbConnected] = useState<boolean | null>(null);
 
+  // If already authenticated, redirect automatically
   useEffect(() => {
-    // Quick check if database is connected
+    if (isAuthenticated && user) {
+      navigate(user.role === 'owner' ? '/' : '/pos', { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    // Check backend health & MongoDB connectivity
     api
       .get('/health')
       .then((res) => {
@@ -62,24 +133,26 @@ export const LoginPage: React.FC = () => {
 
   const handleLoginSuccess = (role: string) => {
     if (role === 'owner') {
-      navigate('/');
+      navigate('/', { replace: true });
     } else {
-      navigate('/pos');
+      navigate('/pos', { replace: true });
     }
   };
 
-  const executeLogin = async (loginEmail: string, loginPassword: string) => {
+  const executeLogin = async (loginEmail: string, loginPassword: string, accountId?: string) => {
     setError(null);
     setLoading(true);
+    if (accountId) setAuthenticatingAccount(accountId);
 
     try {
       const loggedInUser = await login(loginEmail, loginPassword);
       handleLoginSuccess(loggedInUser.role);
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Login failed. Please check your credentials.';
+      const msg = err.response?.data?.message || 'Login failed. Please verify your credentials.';
       setError(msg);
     } finally {
       setLoading(false);
+      setAuthenticatingAccount(null);
     }
   };
 
@@ -88,61 +161,280 @@ export const LoginPage: React.FC = () => {
     await executeLogin(email, password);
   };
 
-  const handleFillCredentials = (accEmail: string, accPassword: string) => {
-    setEmail(accEmail);
-    setPassword(accPassword);
+  const handleFillCredentials = (acc: DemoAccount) => {
+    setEmail(acc.email);
+    setPassword(acc.password);
     setError(null);
   };
 
-  const handleQuickLogin = async (accEmail: string, accPassword: string) => {
-    setEmail(accEmail);
-    setPassword(accPassword);
-    await executeLogin(accEmail, accPassword);
+  const handleQuickLogin = async (acc: DemoAccount) => {
+    setEmail(acc.email);
+    setPassword(acc.password);
+    await executeLogin(acc.email, acc.password, acc.email);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="w-12 h-12 bg-emerald-600 rounded-2xl flex items-center justify-center text-white mx-auto shadow-md shadow-emerald-500/20 mb-3">
-          <Store className="w-7 h-7" />
+    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-slate-900 font-sans antialiased selection:bg-emerald-500 selection:text-white">
+      {/* ========================================================
+          LEFT COLUMN: Premium Brand Showcase & Features (Desktop)
+          ======================================================== */}
+      <div className="lg:w-[46%] xl:w-[42%] bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-950 text-white relative overflow-hidden flex flex-col justify-between p-8 sm:p-12 lg:p-16 border-b lg:border-b-0 lg:border-r border-slate-800">
+        {/* Ambient lighting effects */}
+        <div className="absolute top-0 -left-1/4 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 right-0 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.04] pointer-events-none" />
+
+        {/* Brand Header */}
+        <div className="relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-emerald-500/30">
+              <Store className="w-7 h-7 text-slate-950" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-2xl font-black tracking-tight text-white">
+                  Shop<span className="text-emerald-400">Sphere</span>
+                </span>
+                <span className="text-[10px] uppercase tracking-widest font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  POS
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 font-medium">Supershop Management & Retail POS</p>
+            </div>
+          </div>
         </div>
-        <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          Sign In to ShopSphere
-        </h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Supershop Point of Sale & Inventory Management
-        </p>
+
+        {/* Center Hero Content */}
+        <div className="relative z-10 my-10 lg:my-0 space-y-8">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Smart Physical Retail Operating System</span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-[1.15]">
+              High-Speed Billing & <br />
+              <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">
+                Live Inventory Ledger
+              </span>
+            </h1>
+            <p className="text-sm sm:text-base text-slate-300 max-w-lg leading-relaxed">
+              Designed for physical grocery & retail supershops in Bangladesh. Featuring atomic
+              concurrency control, live stock ledger, 1-click supplier restock, and owner profit analytics.
+            </p>
+          </div>
+
+          {/* 3 Core System Feature Cards */}
+          <div className="space-y-3 max-w-lg">
+            <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm hover:bg-white/[0.07] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0 mt-0.5">
+                <Receipt className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white">Fast POS Billing & Receipts</h4>
+                <p className="text-xs text-slate-400 leading-relaxed mt-0.5">
+                  Barcode scanner lookup, instant cash change calculator, and 80mm thermal receipt printing.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm hover:bg-white/[0.07] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-400 flex-shrink-0 mt-0.5">
+                <Boxes className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white">Real-Time Stock Ledger</h4>
+                <p className="text-xs text-slate-400 leading-relaxed mt-0.5">
+                  Every item sale, stock receipt, and manual recount is immutably logged in the stock ledger.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm hover:bg-white/[0.07] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 flex-shrink-0 mt-0.5">
+                <TrendingUp className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white">Owner Profit & Loss Analytics</h4>
+                <p className="text-xs text-slate-400 leading-relaxed mt-0.5">
+                  Real-time profit tracking with purchase cost snapshotting. Wholesale margins kept confidential from salesmen.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer info & live badge */}
+        <div className="relative z-10 pt-6 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <span className="flex h-2.5 w-2.5 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span className="font-medium text-slate-300">
+              {dbConnected === false ? 'MongoDB Connecting...' : 'MongoDB Atlas Live & Operational'}
+            </span>
+          </div>
+          <div className="text-slate-400 font-mono text-[11px]">
+            ShopSphere v1.0 • Enterprise POS
+          </div>
+        </div>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 shadow-sm border border-slate-200 rounded-3xl sm:px-10">
+      {/* ========================================================
+          RIGHT COLUMN: Modern Authentication & 1-Click Shortcuts
+          ======================================================== */}
+      <div className="lg:w-[54%] xl:w-[58%] bg-slate-50 flex flex-col justify-center items-center p-6 sm:p-10 lg:p-14 overflow-y-auto min-h-screen">
+        <div className="w-full max-w-lg space-y-6">
+          {/* Form Header */}
+          <div className="text-left space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Staff & Owner Portal</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              Sign In to Terminal
+            </h2>
+            <p className="text-sm text-slate-600">
+              Select a 1-click test role below or sign in manually with your account.
+            </p>
+          </div>
+
+          {/* Database Disconnection Warning */}
           {dbConnected === false && (
-            <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs shadow-xs">
               <div className="flex items-center gap-2 font-bold mb-1">
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                <span>MongoDB is Disconnected</span>
+                <span>MongoDB is Currently Disconnected</span>
               </div>
               <p className="text-amber-700">
-                The backend is running, but no MongoDB database is connected yet. Please check your{' '}
-                <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">MONGODB_URI</code> in{' '}
+                Please verify your MongoDB Atlas URI inside{' '}
                 <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">server/.env</code>.
               </p>
             </div>
           )}
 
+          {/* Error Message */}
           {error && (
-            <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-700 text-sm">
-              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm shadow-xs animate-shake">
+              <ShieldAlert className="w-5 h-5 flex-shrink-0 mt-0.5 text-rose-600" />
+              <div className="flex-1 font-medium">{error}</div>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {/* ========================================================
+              QUICK TEST CREDENTIALS: 3 User 1-Click Shortcuts
+              ======================================================== */}
+          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3.5">
+            <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <Zap className="w-3.5 h-3.5 fill-current" />
+                </div>
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  1-Click Test Sign-In
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                ⚡ Instant Access
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              {DEMO_ACCOUNTS.map((acc) => {
+                const isSelected = email === acc.email;
+                const isCurrentAuthenticating = authenticatingAccount === acc.email;
+                const isOwner = acc.role === 'owner';
+
+                return (
+                  <div
+                    key={acc.email}
+                    className={`group relative rounded-2xl border p-3 transition-all flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-slate-50 border-emerald-400 ring-2 ring-emerald-500/20 shadow-sm'
+                        : `bg-white border-slate-200 ${acc.theme.cardHoverBorder} hover:shadow-sm`
+                    }`}
+                  >
+                    {/* Left Info Area (Click to Autofill) */}
+                    <button
+                      type="button"
+                      onClick={() => handleFillCredentials(acc)}
+                      className="flex-1 text-left flex items-center gap-3 min-w-0"
+                      title={`Click to fill credentials for ${acc.title}`}
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${acc.theme.avatarBg} transition-transform group-hover:scale-105`}
+                      >
+                        {isOwner ? (
+                          <ShieldCheck className="w-5 h-5" />
+                        ) : (
+                          <UserCheck className="w-5 h-5" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-slate-900 truncate">
+                            {acc.title}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${acc.theme.badgeBg} ${acc.theme.badgeText}`}
+                          >
+                            {acc.badgeLabel}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 font-mono truncate mt-0.5">
+                          {acc.email}
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Right 1-Click Action Button */}
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleQuickLogin(acc)}
+                      className={`flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl transition-all flex-shrink-0 shadow-xs ${acc.theme.btnBg} ${acc.theme.btnHover} ${acc.theme.btnText} disabled:opacity-50`}
+                      title={`Sign in immediately as ${acc.title}`}
+                    >
+                      {isCurrentAuthenticating ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Entering...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-3.5 h-3.5 fill-current" />
+                          <span>Sign In</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200"></div>
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-slate-50 px-3 font-bold text-slate-400 tracking-wider">
+                Or Sign In With Credentials
+              </span>
+            </div>
+          </div>
+
+          {/* ========================================================
+              MANUAL CREDENTIALS FORM
+              ======================================================== */}
+          <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                Email or Phone
+                Email or Mobile Number
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="relative rounded-xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Mail className="w-4 h-4" />
                 </div>
@@ -151,17 +443,20 @@ export const LoginPage: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. owner@shopsphere.com or phone"
-                  className="block w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm placeholder:text-slate-400 text-slate-800"
+                  placeholder="e.g. owner@shopsphere.com or 01700000000"
+                  className="block w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm placeholder:text-slate-400 text-slate-800 transition-all"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                Password
-              </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Password
+                </label>
+                <span className="text-[11px] text-slate-400">Default: password123456</span>
+              </div>
+              <div className="relative rounded-xl shadow-xs">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Lock className="w-4 h-4" />
                 </div>
@@ -170,13 +465,13 @@ export const LoginPage: React.FC = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="block w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm placeholder:text-slate-400 text-slate-800"
+                  placeholder="Enter your security password"
+                  className="block w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm placeholder:text-slate-400 text-slate-800 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -186,104 +481,26 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-md shadow-emerald-600/20 transition-all disabled:opacity-50 text-sm"
+              className="w-full mt-2 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-emerald-600/25 transition-all disabled:opacity-50 text-sm hover:shadow-lg active:scale-[0.99]"
             >
-              {loading ? (
-                <span>Authenticating...</span>
+              {loading && !authenticatingAccount ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verifying Credentials...</span>
+                </>
               ) : (
                 <>
-                  <span>Sign In</span>
+                  <span>Sign In to Terminal</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Quick Demo Shortcuts (All 3 Users) */}
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <div className="flex items-center justify-between mb-3 px-0.5">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Quick Test Credentials
-              </span>
-              <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                <Zap className="w-3 h-3 fill-current" />
-                1-Click Login
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {DEMO_ACCOUNTS.map((acc) => {
-                const isSelected = email === acc.email;
-                const isOwner = acc.role === 'owner';
-
-                return (
-                  <div
-                    key={acc.email}
-                    className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all ${
-                      isSelected
-                        ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
-                        : 'bg-slate-50/80 hover:bg-slate-100/90 border-slate-200/80 hover:border-slate-300'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleFillCredentials(acc.email, acc.password)}
-                      className="flex-1 text-left flex items-center gap-2.5 min-w-0 pr-2 group"
-                      title={`Click to fill credentials: ${acc.title}`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105 ${
-                          isOwner
-                            ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-500/20'
-                            : 'bg-indigo-600 text-white shadow-xs shadow-indigo-500/20'
-                        }`}
-                      >
-                        {isOwner ? (
-                          <ShieldCheck className="w-4 h-4" />
-                        ) : (
-                          <UserCheck className="w-4 h-4" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-bold text-slate-800 truncate">
-                            {acc.title}
-                          </span>
-                          <span
-                            className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${
-                              isOwner
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-indigo-100 text-indigo-800'
-                            }`}
-                          >
-                            {acc.role}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 font-mono truncate">
-                          {acc.email}
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleQuickLogin(acc.email, acc.password)}
-                      className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-xl border shadow-xs transition-all flex-shrink-0 disabled:opacity-50 ${
-                        isOwner
-                          ? 'bg-white hover:bg-emerald-600 text-emerald-700 hover:text-white border-emerald-200 hover:border-emerald-600'
-                          : 'bg-white hover:bg-indigo-600 text-indigo-700 hover:text-white border-indigo-200 hover:border-indigo-600'
-                      }`}
-                      title={`Sign in immediately as ${acc.title}`}
-                    >
-                      <Zap className="w-3.5 h-3.5 fill-current" />
-                      <span>Sign In</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+          {/* Privacy & System Security Note */}
+          <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1.5 pt-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <span>Protected Physical Supershop POS System • SSL Encrypted</span>
           </div>
         </div>
       </div>
