@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import {
   SupplierDto,
   PurchaseOrderDto,
@@ -32,6 +33,8 @@ import {
   Check,
   RefreshCw,
   ShoppingBag,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 
 interface PoItemRow {
@@ -57,6 +60,7 @@ interface ReceiveItemRow {
 }
 
 export const SuppliersPage: React.FC = () => {
+  const { toast, confirm } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get('tab') || 'orders';
 
@@ -64,6 +68,7 @@ export const SuppliersPage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
   const [suppliersLoading, setSuppliersLoading] = useState<boolean>(true);
   const [supplierSearch, setSupplierSearch] = useState<string>('');
+  const [supplierViewMode, setSupplierViewMode] = useState<'grid' | 'table'>('grid');
 
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrderDto[]>([]);
   const [poLoading, setPoLoading] = useState<boolean>(true);
@@ -113,7 +118,6 @@ export const SuppliersPage: React.FC = () => {
   // Status & Feedback States
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Tab change handler
   const handleTabChange = (tab: 'orders' | 'suppliers') => {
@@ -270,36 +274,39 @@ export const SuppliersPage: React.FC = () => {
       setActionLoading(true);
       if (editingSupplier) {
         await api.put(`/suppliers/${editingSupplier._id}`, supplierForm);
-        setSuccessMessage(`Supplier "${supplierForm.name}" updated successfully`);
+        toast.success(`Supplier "${supplierForm.name}" updated successfully`);
       } else {
         await api.post('/suppliers', supplierForm);
-        setSuccessMessage(`Supplier "${supplierForm.name}" created successfully`);
+        toast.success(`Supplier "${supplierForm.name}" created successfully`);
       }
 
       setIsSupplierModalOpen(false);
       fetchSuppliers();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to save supplier');
+      const msg = err.response?.data?.message || 'Failed to save supplier';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleDeleteSupplier = async (supplier: SupplierDto) => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete supplier "${supplier.name}"? This action cannot be undone.`
-    );
-    if (!confirmDelete) return;
+    const isConfirmed = await confirm({
+      title: 'Delete Supplier',
+      message: `Are you sure you want to delete supplier "${supplier.name}"? This action cannot be undone.`,
+      confirmText: 'Delete Supplier',
+      type: 'danger',
+    });
+    if (!isConfirmed) return;
 
     try {
       setActionLoading(true);
       await api.delete(`/suppliers/${supplier._id}`);
-      setSuccessMessage(`Supplier "${supplier.name}" removed successfully`);
+      toast.success(`Supplier "${supplier.name}" removed successfully`);
       fetchSuppliers();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to delete supplier');
+      toast.error(err.response?.data?.message || 'Failed to delete supplier');
     } finally {
       setActionLoading(false);
     }
@@ -308,7 +315,7 @@ export const SuppliersPage: React.FC = () => {
   // --- Create Purchase Order Handlers ---
   const handleOpenCreatePo = (preselectedSupplierId?: string) => {
     if (suppliers.length === 0) {
-      alert('Please add at least one supplier before creating a Purchase Order.');
+      toast.warning('Please add at least one supplier before creating a Purchase Order.');
       handleOpenAddSupplier();
       return;
     }
@@ -439,12 +446,13 @@ export const SuppliersPage: React.FC = () => {
       };
 
       const res = await api.post('/purchase-orders', payload);
-      setSuccessMessage(res.data.message || 'Purchase order created successfully');
+      toast.success(res.data.message || 'Purchase order created successfully');
       setIsPoModalOpen(false);
       fetchPurchaseOrders(1);
-      setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to create purchase order');
+      const msg = err.response?.data?.message || 'Failed to create purchase order';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -519,14 +527,15 @@ export const SuppliersPage: React.FC = () => {
       };
 
       const res = await api.post(`/purchase-orders/${receivingOrder._id}/receive`, payload);
-      setSuccessMessage(res.data.message || 'Goods received and inventory stock updated successfully!');
+      toast.success(res.data.message || 'Goods received and inventory stock updated successfully!');
       setIsReceiveModalOpen(false);
       setReceivingOrder(null);
       fetchPurchaseOrders(poPagination.page);
       fetchProducts(); // Refresh products stock and cost
-      setTimeout(() => setSuccessMessage(null), 5000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to process goods receiving');
+      const msg = err.response?.data?.message || 'Failed to process goods receiving';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -534,21 +543,23 @@ export const SuppliersPage: React.FC = () => {
 
   // --- Change Status (Ordered / Cancelled) ---
   const handleUpdateStatus = async (orderId: string, newStatus: 'ordered' | 'cancelled') => {
-    const confirmAction = window.confirm(
-      newStatus === 'cancelled'
+    const isConfirmed = await confirm({
+      title: newStatus === 'cancelled' ? 'Cancel Purchase Order' : 'Dispatch Purchase Order',
+      message: newStatus === 'cancelled'
         ? 'Are you sure you want to cancel this purchase order?'
-        : 'Mark this purchase order as ordered and sent to supplier?'
-    );
-    if (!confirmAction) return;
+        : 'Mark this purchase order as ordered and sent to supplier?',
+      confirmText: newStatus === 'cancelled' ? 'Yes, Cancel Order' : 'Mark as Ordered',
+      type: newStatus === 'cancelled' ? 'danger' : 'info',
+    });
+    if (!isConfirmed) return;
 
     try {
       setActionLoading(true);
       const res = await api.patch(`/purchase-orders/${orderId}/status`, { status: newStatus });
-      setSuccessMessage(res.data.message || `Purchase order marked as ${newStatus}`);
+      toast.success(res.data.message || `Purchase order marked as ${newStatus}`);
       fetchPurchaseOrders(poPagination.page);
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to update order status');
+      toast.error(err.response?.data?.message || 'Failed to update order status');
     } finally {
       setActionLoading(false);
     }
@@ -592,22 +603,6 @@ export const SuppliersPage: React.FC = () => {
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Success Notification Alert */}
-      {successMessage && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center justify-between text-sm font-semibold shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-            <span>{successMessage}</span>
-          </div>
-          <button
-            onClick={() => setSuccessMessage(null)}
-            className="text-emerald-600 hover:text-emerald-800 p-1"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Dynamic Page Header based on Active Sidebar Sub-menu */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -1017,28 +1012,127 @@ export const SuppliersPage: React.FC = () => {
       {/* ========================================================================= */}
       {currentTab === 'suppliers' && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          {/* Supplier Search Bar */}
+          {/* Summary Stat Cards (Matching Purchase Orders Tab) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  Registered Vendors
+                </p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">
+                  {suppliers.length}
+                </h3>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                <Building2 className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                  Pending Restocks
+                </p>
+                <h3 className="text-2xl font-black text-amber-700 mt-1">
+                  {poStats.pendingOrders}
+                </h3>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <Truck className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
+                  Fulfilled Orders
+                </p>
+                <h3 className="text-2xl font-black text-emerald-700 mt-1">
+                  {poStats.receivedOrders}
+                </h3>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
+                  Total Spend (৳)
+                </p>
+                <h3 className="text-2xl font-black text-indigo-700 mt-1">
+                  ৳{poStats.totalOrderValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </h3>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <DollarSign className="w-6 h-6" />
+              </div>
+            </div>
+          </div>
+
+          {/* Supplier Search Bar & View Mode Switcher */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search suppliers by name, phone or location..."
+                placeholder="Search suppliers by company name, phone, or warehouse location..."
                 value={supplierSearch}
                 onChange={(e) => setSupplierSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                className="w-full pl-10 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all placeholder:text-slate-400 text-slate-800"
               />
+              {supplierSearch && (
+                <button
+                  type="button"
+                  onClick={() => setSupplierSearch('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
-            <div className="text-xs font-bold text-slate-500 px-2">
-              {filteredSuppliers.length} supplier{filteredSuppliers.length !== 1 ? 's' : ''} listed
+
+            <div className="flex items-center gap-3 justify-between sm:justify-end">
+              <span className="text-xs font-bold text-slate-500 px-1">
+                {filteredSuppliers.length} supplier{filteredSuppliers.length !== 1 ? 's' : ''} listed
+              </span>
+
+              {/* View Switcher: Grid vs Table */}
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setSupplierViewMode('grid')}
+                  className={`p-1.5 rounded-lg text-xs font-bold transition-all ${
+                    supplierViewMode === 'grid'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Grid Cards View"
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSupplierViewMode('table')}
+                  className={`p-1.5 rounded-lg text-xs font-bold transition-all ${
+                    supplierViewMode === 'table'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Compact Table View"
+                >
+                  <List className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Suppliers Cards Grid */}
+          {/* Suppliers Content */}
           {suppliersLoading ? (
             <div className="p-16 text-center">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-emerald-500 border-t-transparent"></div>
-              <p className="mt-3 text-sm font-bold text-slate-500">Loading suppliers...</p>
+              <p className="mt-3 text-sm font-bold text-slate-500">Loading suppliers directory...</p>
             </div>
           ) : filteredSuppliers.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-16 text-center max-w-md mx-auto">
@@ -1047,45 +1141,59 @@ export const SuppliersPage: React.FC = () => {
               </div>
               <h3 className="text-base font-bold text-slate-800">No suppliers found</h3>
               <p className="text-xs text-slate-500 mt-1 mb-6">
-                Add suppliers so you can issue purchase orders and track shipments.
+                {supplierSearch
+                  ? 'No vendor matched your search keywords. Try searching by another keyword.'
+                  : 'Add suppliers so you can issue purchase orders and track shipments.'}
               </p>
-              <button
-                type="button"
-                onClick={handleOpenAddSupplier}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-sm inline-flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Supplier</span>
-              </button>
+              {supplierSearch ? (
+                <button
+                  type="button"
+                  onClick={() => setSupplierSearch('')}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Clear Search Filter</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenAddSupplier}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-sm inline-flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Supplier</span>
+                </button>
+              )}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ) : supplierViewMode === 'grid' ? (
+            /* ==================== 1. GRID CARDS VIEW ==================== */
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredSuppliers.map((supplier) => (
                 <div
                   key={supplier._id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between group"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold">
+                  <div className="space-y-3.5">
+                    {/* Header: Avatar, Name, Status & Actions */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-sm shadow-xs flex-shrink-0">
                           {supplier.name.charAt(0)}
                         </div>
-                        <div>
-                          <h3 className="font-extrabold text-slate-900 text-base leading-tight">
+                        <div className="min-w-0">
+                          <h3 className="font-extrabold text-slate-900 text-base leading-tight truncate group-hover:text-emerald-700 transition-colors">
                             {supplier.name}
                           </h3>
-                          <a
-                            href={`tel:${supplier.phone}`}
-                            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 mt-0.5"
-                          >
-                            <Phone className="w-3 h-3" />
-                            <span>{supplier.phone}</span>
-                          </a>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              Active Partner
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 flex-shrink-0">
                         <button
                           type="button"
                           onClick={() => handleOpenEditSupplier(supplier)}
@@ -1105,20 +1213,35 @@ export const SuppliersPage: React.FC = () => {
                       </div>
                     </div>
 
+                    {/* Phone Pill */}
+                    <div>
+                      <a
+                        href={`tel:${supplier.phone}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/70 px-2.5 py-1 rounded-xl transition-colors"
+                        title="Click to Call"
+                      >
+                        <Phone className="w-3 h-3 text-emerald-600" />
+                        <span>{supplier.phone}</span>
+                      </a>
+                    </div>
+
+                    {/* Warehouse Address */}
                     {supplier.address && (
-                      <div className="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">
+                      <div className="flex items-start gap-2 text-xs text-slate-600 bg-slate-50/80 border border-slate-100 p-2.5 rounded-xl">
                         <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5" />
-                        <span className="line-clamp-2">{supplier.address}</span>
+                        <span className="line-clamp-2 leading-relaxed">{supplier.address}</span>
                       </div>
                     )}
 
+                    {/* Notes / Product Specialty */}
                     {supplier.notes && (
-                      <p className="text-xs text-slate-500 italic line-clamp-2">
+                      <p className="text-xs text-slate-500 italic line-clamp-2 pl-0.5">
                         "{supplier.notes}"
                       </p>
                     )}
                   </div>
 
+                  {/* Card Footer: Date Added & 1-Click Create PO */}
                   <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[11px] text-slate-400 font-medium">
                       Added{' '}
@@ -1130,14 +1253,94 @@ export const SuppliersPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpenCreatePo(supplier._id)}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-white bg-emerald-50 hover:bg-emerald-600 border border-emerald-200 hover:border-emerald-600 px-3.5 py-1.5 rounded-xl transition-all shadow-2xs"
                     >
+                      <Plus className="w-3.5 h-3.5" />
                       <span>Create PO</span>
-                      <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
               ))}
+            </div>
+          ) : (
+            /* ==================== 2. TABLE / LIST VIEW ==================== */
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-6 py-4">SUPPLIER / VENDOR</th>
+                      <th className="px-6 py-4">CONTACT NUMBER</th>
+                      <th className="px-6 py-4">WAREHOUSE ADDRESS</th>
+                      <th className="px-6 py-4">DISTRIBUTION NOTES</th>
+                      <th className="px-6 py-4 text-right">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {filteredSuppliers.map((supplier) => (
+                      <tr key={supplier._id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                              {supplier.name.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="font-bold text-slate-900 text-sm">{supplier.name}</div>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60 mt-0.5">
+                                Active Partner
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <a
+                            href={`tel:${supplier.phone}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700"
+                          >
+                            <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>{supplier.phone}</span>
+                          </a>
+                        </td>
+                        <td className="px-6 py-4 max-w-xs text-slate-600">
+                          {supplier.address || '—'}
+                        </td>
+                        <td className="px-6 py-4 max-w-sm text-slate-500 italic">
+                          {supplier.notes || '—'}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCreatePo(supplier._id)}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg transition-colors"
+                              title="Create Purchase Order"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>PO</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditSupplier(supplier)}
+                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Edit Supplier"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSupplier(supplier)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              title="Delete Supplier"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

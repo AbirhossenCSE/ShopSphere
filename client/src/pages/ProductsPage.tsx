@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { 
   ProductDto, 
   CategoryDto, 
@@ -31,6 +32,7 @@ import {
 
 export const ProductsPage: React.FC = () => {
   const { isOwner } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -103,7 +105,6 @@ export const ProductsPage: React.FC = () => {
   });
 
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Fetch Categories
@@ -227,17 +228,18 @@ export const ProductsPage: React.FC = () => {
     try {
       if (editingProduct) {
         await api.put(`/products/${editingProduct._id}`, productForm);
-        setSuccessMessage(`Product "${productForm.name}" updated successfully!`);
+        toast.success(`Product "${productForm.name}" updated successfully!`);
       } else {
         await api.post('/products', productForm);
-        setSuccessMessage(`Product "${productForm.name}" created successfully!`);
+        toast.success(`Product "${productForm.name}" created successfully!`);
       }
       setIsProductModalOpen(false);
       fetchProducts(page);
       fetchLowStock();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to save product');
+      const msg = err.response?.data?.message || 'Failed to save product';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -251,13 +253,14 @@ export const ProductsPage: React.FC = () => {
 
     try {
       await api.post('/categories', categoryForm);
-      setSuccessMessage(`Category "${categoryForm.name}" created!`);
+      toast.success(`Category "${categoryForm.name}" created!`);
       setIsCategoryModalOpen(false);
       setCategoryForm({ name: '', description: '' });
       fetchCategories();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to create category');
+      const msg = err.response?.data?.message || 'Failed to create category';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -278,16 +281,17 @@ export const ProductsPage: React.FC = () => {
         reason: adjustForm.reason,
       });
 
-      setSuccessMessage(`Stock adjusted for ${adjustingProduct.name}!`);
+      toast.success(`Stock adjusted for ${adjustingProduct.name}!`);
       setAdjustingProduct(null);
       setAdjustForm({ direction: 'deduct', quantity: 1, reason: '' });
       fetchProducts(page);
       fetchLowStock();
       if (activeTab === 'low-stock') fetchLowStock();
       if (activeTab === 'movements') fetchMovements();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to adjust stock');
+      const msg = err.response?.data?.message || 'Failed to adjust stock';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -328,22 +332,6 @@ export const ProductsPage: React.FC = () => {
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-150">
-      {/* Success Notification Alert */}
-      {successMessage && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center justify-between text-sm font-semibold shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-            <span>{successMessage}</span>
-          </div>
-          <button
-            onClick={() => setSuccessMessage(null)}
-            className="text-emerald-600 hover:text-emerald-800 p-1"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Dynamic Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   ProductDto,
   CategoryDto,
@@ -42,6 +43,7 @@ interface CartItem {
 
 export const PosBillingPage: React.FC = () => {
   const { user, isOwner } = useAuth();
+  const { toast } = useToast();
 
   // Catalog State
   const [products, setProducts] = useState<ProductDto[]>([]);
@@ -329,6 +331,7 @@ export const PosBillingPage: React.FC = () => {
 
       // Open print receipt modal
       setCompletedSale(createdSale);
+      toast.success(`Invoice ${createdSale.invoiceNo} billed successfully!`, 'Sale Completed');
 
       // Refresh product stock in local state
       fetchData();
@@ -340,9 +343,9 @@ export const PosBillingPage: React.FC = () => {
       setPaidAmount(0);
     } catch (err: any) {
       console.error('Checkout error', err);
-      setErrorMessage(
-        err.response?.data?.message || 'Failed to complete sale. Please retry.'
-      );
+      const msg = err.response?.data?.message || 'Failed to complete sale. Please retry.';
+      setErrorMessage(msg);
+      toast.error(msg, 'Checkout Failed');
     } finally {
       setIsProcessing(false);
     }
@@ -355,12 +358,14 @@ export const PosBillingPage: React.FC = () => {
     try {
       setVoidLoading(true);
       await api.post(`/sales/${voidingSale._id}/void`, { reason: voidReason.trim() });
+      toast.success(`Sale ${voidingSale.invoiceNo} voided and stock restored!`, 'Sale Voided');
       setVoidingSale(null);
       setVoidReason('');
       fetchRecentSales();
       fetchData(); // Refresh stock restored
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to void sale');
+      const msg = err.response?.data?.message || 'Failed to void sale';
+      toast.error(msg, 'Void Failed');
     } finally {
       setVoidLoading(false);
     }

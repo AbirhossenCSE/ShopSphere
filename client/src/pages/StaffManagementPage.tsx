@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
+import { useToast } from '../context/ToastContext';
 import { UserDto, CreateSalesmanInput, UpdateSalesmanInput } from '@shopsphere/shared';
 import { 
   Users, 
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 
 export const StaffManagementPage: React.FC = () => {
+  const { toast, confirm } = useToast();
   const [salesmen, setSalesmen] = useState<UserDto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -43,7 +45,6 @@ export const StaffManagementPage: React.FC = () => {
 
   const [newPassword, setNewPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Fetch salesmen
@@ -80,13 +81,14 @@ export const StaffManagementPage: React.FC = () => {
 
     try {
       await api.post('/users', addForm);
-      setSuccessMessage('Salesman created successfully!');
+      toast.success('Salesman created successfully!');
       setIsAddModalOpen(false);
       setAddForm({ name: '', phone: '', email: '', password: '' });
       fetchSalesmen();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to create salesman');
+      const msg = err.response?.data?.message || 'Failed to create salesman';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -101,12 +103,13 @@ export const StaffManagementPage: React.FC = () => {
 
     try {
       await api.patch(`/users/${editingSalesman._id}`, editForm);
-      setSuccessMessage('Salesman details updated!');
+      toast.success('Salesman details updated!');
       setEditingSalesman(null);
       fetchSalesmen();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to update salesman');
+      const msg = err.response?.data?.message || 'Failed to update salesman';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -121,12 +124,13 @@ export const StaffManagementPage: React.FC = () => {
 
     try {
       await api.patch(`/users/${passwordModalSalesman._id}`, { password: newPassword });
-      setSuccessMessage(`Password updated for ${passwordModalSalesman.name}`);
+      toast.success(`Password updated for ${passwordModalSalesman.name}`);
       setPasswordModalSalesman(null);
       setNewPassword('');
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to reset password');
+      const msg = err.response?.data?.message || 'Failed to reset password';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setActionLoading(false);
     }
@@ -135,15 +139,20 @@ export const StaffManagementPage: React.FC = () => {
   // Toggle Active/Inactive Status (Deactivate instead of Delete)
   const handleToggleStatus = async (salesman: UserDto) => {
     const action = salesman.isActive ? 'deactivate' : 'activate';
-    if (!window.confirm(`Are you sure you want to ${action} ${salesman.name}?`)) return;
+    const isConfirmed = await confirm({
+      title: `${action === 'activate' ? 'Activate' : 'Deactivate'} Staff Member`,
+      message: `Are you sure you want to ${action} ${salesman.name}?`,
+      confirmText: action === 'activate' ? 'Activate Staff' : 'Deactivate Staff',
+      type: action === 'activate' ? 'info' : 'warning',
+    });
+    if (!isConfirmed) return;
 
     try {
       await api.patch(`/users/${salesman._id}`, { isActive: !salesman.isActive });
-      setSuccessMessage(`Salesman ${salesman.name} has been ${action}d.`);
+      toast.success(`Salesman ${salesman.name} has been ${action}d.`);
       fetchSalesmen();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to change status');
+      toast.error(err.response?.data?.message || 'Failed to change status');
     }
   };
 
@@ -174,14 +183,6 @@ export const StaffManagementPage: React.FC = () => {
           <span>Add New Salesman</span>
         </button>
       </div>
-
-      {/* Toast Notification */}
-      {successMessage && (
-        <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3">
-          <CheckCircle className="w-5 h-5 text-emerald-600" />
-          <span className="font-medium">{successMessage}</span>
-        </div>
-      )}
 
       {/* Filters & Search */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 mb-6 flex flex-col md:flex-row gap-4 justify-between items-center shadow-sm">
