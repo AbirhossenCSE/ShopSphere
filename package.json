@@ -13,6 +13,7 @@
     "dev:client": "npm run dev --workspace=client",
     "build:shared": "npm run build --workspace=@shopsphere/shared",
     "build": "npm run --workspaces --if-present build",
+    "seed": "npm run seed --workspace=server",
     "test": "npm run --workspaces --if-present test"
   },
   "keywords": [

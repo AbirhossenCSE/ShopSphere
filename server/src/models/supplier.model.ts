@@ -36,6 +36,4 @@ const supplierSchema = new Schema<ISupplier>(
   }
 );
 
-supplierSchema.index({ name: 1 });
-
 export const Supplier: Model<ISupplier> = mongoose.model<ISupplier>('Supplier', supplierSchema);

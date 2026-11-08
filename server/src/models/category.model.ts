@@ -25,8 +25,5 @@ const categorySchema = new Schema<ICategory>(
   }
 );
 
-// Helpful index on category name
-categorySchema.index({ name: 1 });
-
 export const Category: Model<ICategory> = mongoose.model<ICategory>('Category', categorySchema);
 
