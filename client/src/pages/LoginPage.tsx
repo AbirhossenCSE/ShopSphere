@@ -2,7 +2,42 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { Store, Lock, Mail, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import {
+  Store,
+  Lock,
+  Mail,
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  UserCheck,
+  Zap,
+} from 'lucide-react';
+
+const DEMO_ACCOUNTS = [
+  {
+    role: 'owner',
+    title: 'SuperShop Owner (Admin)',
+    subtitle: 'Full Analytics & Store Control',
+    email: 'owner@shopsphere.com',
+    password: 'owner123456',
+  },
+  {
+    role: 'salesman',
+    title: 'Salesman 1 (Day Shift)',
+    subtitle: 'Rafiqul Islam • POS Counter',
+    email: 'salesman1@shopsphere.com',
+    password: 'salesman123456',
+  },
+  {
+    role: 'salesman',
+    title: 'Salesman 2 (Evening Shift)',
+    subtitle: 'Tanvir Hasan • POS Counter',
+    email: 'salesman2@shopsphere.com',
+    password: 'salesman123456',
+  },
+];
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -17,21 +52,29 @@ export const LoginPage: React.FC = () => {
 
   useEffect(() => {
     // Quick check if database is connected
-    api.get('/health')
+    api
+      .get('/health')
       .then((res) => {
         setDbConnected(res.data?.database?.isConnected ?? false);
       })
       .catch(() => setDbConnected(false));
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLoginSuccess = (role: string) => {
+    if (role === 'owner') {
+      navigate('/');
+    } else {
+      navigate('/pos');
+    }
+  };
+
+  const executeLogin = async (loginEmail: string, loginPassword: string) => {
     setError(null);
     setLoading(true);
 
     try {
-      await login(email, password);
-      navigate('/staff');
+      const loggedInUser = await login(loginEmail, loginPassword);
+      handleLoginSuccess(loggedInUser.role);
     } catch (err: any) {
       const msg = err.response?.data?.message || 'Login failed. Please check your credentials.';
       setError(msg);
@@ -40,10 +83,21 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillOwnerCredentials = () => {
-    setEmail('owner@shopsphere.com');
-    setPassword('owner123456');
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeLogin(email, password);
+  };
+
+  const handleFillCredentials = (accEmail: string, accPassword: string) => {
+    setEmail(accEmail);
+    setPassword(accPassword);
     setError(null);
+  };
+
+  const handleQuickLogin = async (accEmail: string, accPassword: string) => {
+    setEmail(accEmail);
+    setPassword(accPassword);
+    await executeLogin(accEmail, accPassword);
   };
 
   return (
@@ -69,7 +123,9 @@ export const LoginPage: React.FC = () => {
                 <span>MongoDB is Disconnected</span>
               </div>
               <p className="text-amber-700">
-                The backend is running, but no MongoDB database is connected yet. Please paste your MongoDB Atlas connection string into <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">server/.env</code> under <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">MONGODB_URI</code>.
+                The backend is running, but no MongoDB database is connected yet. Please check your{' '}
+                <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">MONGODB_URI</code> in{' '}
+                <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">server/.env</code>.
               </p>
             </div>
           )}
@@ -143,19 +199,91 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          {/* Quick Demo Fill Helper */}
-          <div className="mt-6 pt-6 border-t border-slate-100">
-            <div className="text-xs text-slate-500 font-semibold mb-2 text-center uppercase tracking-wider">
-              Quick Test Credentials
+          {/* Quick Demo Shortcuts (All 3 Users) */}
+          <div className="mt-6 pt-5 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-3 px-0.5">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                Quick Test Credentials
+              </span>
+              <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                <Zap className="w-3 h-3 fill-current" />
+                1-Click Login
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={fillOwnerCredentials}
-              className="w-full text-xs font-medium bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl p-2.5 flex items-center justify-between transition-colors"
-            >
-              <span>Demo Owner (Admin)</span>
-              <span className="font-mono text-emerald-600">owner@shopsphere.com</span>
-            </button>
+
+            <div className="space-y-2">
+              {DEMO_ACCOUNTS.map((acc) => {
+                const isSelected = email === acc.email;
+                const isOwner = acc.role === 'owner';
+
+                return (
+                  <div
+                    key={acc.email}
+                    className={`flex items-center justify-between p-2.5 rounded-2xl border transition-all ${
+                      isSelected
+                        ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
+                        : 'bg-slate-50/80 hover:bg-slate-100/90 border-slate-200/80 hover:border-slate-300'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleFillCredentials(acc.email, acc.password)}
+                      className="flex-1 text-left flex items-center gap-2.5 min-w-0 pr-2 group"
+                      title={`Click to fill credentials: ${acc.title}`}
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105 ${
+                          isOwner
+                            ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-500/20'
+                            : 'bg-indigo-600 text-white shadow-xs shadow-indigo-500/20'
+                        }`}
+                      >
+                        {isOwner ? (
+                          <ShieldCheck className="w-4 h-4" />
+                        ) : (
+                          <UserCheck className="w-4 h-4" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-slate-800 truncate">
+                            {acc.title}
+                          </span>
+                          <span
+                            className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider ${
+                              isOwner
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-indigo-100 text-indigo-800'
+                            }`}
+                          >
+                            {acc.role}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 font-mono truncate">
+                          {acc.email}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleQuickLogin(acc.email, acc.password)}
+                      className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-xl border shadow-xs transition-all flex-shrink-0 disabled:opacity-50 ${
+                        isOwner
+                          ? 'bg-white hover:bg-emerald-600 text-emerald-700 hover:text-white border-emerald-200 hover:border-emerald-600'
+                          : 'bg-white hover:bg-indigo-600 text-indigo-700 hover:text-white border-indigo-200 hover:border-indigo-600'
+                      }`}
+                      title={`Sign in immediately as ${acc.title}`}
+                    >
+                      <Zap className="w-3.5 h-3.5 fill-current" />
+                      <span>Sign In</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -163,3 +291,4 @@ export const LoginPage: React.FC = () => {
   );
 };
 
+export default LoginPage;

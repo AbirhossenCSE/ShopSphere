@@ -9,7 +9,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isOwner: boolean;
   isSalesman: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<UserDto>;
   logout: () => void;
 }
 
@@ -44,7 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchCurrentUser();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<UserDto> => {
     const res = await api.post<{
       success: boolean;
       data: { user: UserDto; token: string };
@@ -54,6 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('shopsphere_token', authToken);
     setToken(authToken);
     setUser(loggedInUser);
+    return loggedInUser;
   };
 
   const logout = () => {

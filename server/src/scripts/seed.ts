@@ -1088,3 +1088,4 @@ if (require.main === module || process.argv[1]?.includes('seed.ts')) {
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
 }
+
