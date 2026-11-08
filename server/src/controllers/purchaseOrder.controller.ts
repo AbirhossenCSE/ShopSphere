@@ -11,6 +11,7 @@ import {
   updatePoStatusSchema,
 } from '../validators/purchaseOrder.validator';
 import { ApiError } from '../utils/apiError';
+import { logAudit } from '../utils/auditLogger';
 
 // Generate sequential or timestamped PO Number: PO-YYYYMMDD-XXXX
 function generatePoNumber(): string {
@@ -214,6 +215,8 @@ export async function receiveGoods(
       throw ApiError.notFound('Purchase order not found');
     }
 
+    const previousStatus = order.status;
+
     if (order.status === 'cancelled') {
       throw ApiError.badRequest('Cannot receive goods for a cancelled purchase order');
     }
@@ -302,6 +305,19 @@ export async function receiveGoods(
     }
 
     await order.save({ session });
+
+    // Record audit log
+    await logAudit({
+      user: req.user!._id,
+      action: 'PURCHASE_RECEIVED',
+      entity: 'PurchaseOrder',
+      entityId: order._id.toString(),
+      before: { status: previousStatus },
+      after: { status: order.status },
+      details: `Goods received for ${order.poNumber}. Total items received: ${receivedItemsInput.length}`,
+      session,
+    });
+
     await session.commitTransaction();
 
     res.status(200).json({

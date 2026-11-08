@@ -4,6 +4,7 @@ import { Product } from '../models/product.model';
 import { Category } from '../models/category.model';
 import { createProductSchema, updateProductSchema } from '../validators/product.validator';
 import { ApiError } from '../utils/apiError';
+import { logAudit } from '../utils/auditLogger';
 
 export async function getProducts(
   req: AuthenticatedRequest,
@@ -205,6 +206,9 @@ export async function updateProduct(
       product.category = categoryExists._id as any;
     }
 
+    const oldPurchasePrice = product.purchasePrice;
+    const oldSellingPrice = product.sellingPrice;
+
     if (parsed.name) product.name = parsed.name;
     if (parsed.unit) product.unit = parsed.unit;
     if (parsed.purchasePrice !== undefined) product.purchasePrice = parsed.purchasePrice;
@@ -214,6 +218,22 @@ export async function updateProduct(
     if (parsed.isActive !== undefined) product.isActive = parsed.isActive;
 
     await product.save();
+
+    // Audit log if pricing was changed
+    if (
+      (parsed.purchasePrice !== undefined && parsed.purchasePrice !== oldPurchasePrice) ||
+      (parsed.sellingPrice !== undefined && parsed.sellingPrice !== oldSellingPrice)
+    ) {
+      await logAudit({
+        user: req.user!._id,
+        action: 'PRICE_CHANGE',
+        entity: 'Product',
+        entityId: product._id.toString(),
+        before: { purchasePrice: oldPurchasePrice, sellingPrice: oldSellingPrice },
+        after: { purchasePrice: product.purchasePrice, sellingPrice: product.sellingPrice },
+        details: `Prices updated for "${product.name}"`,
+      });
+    }
     const populated = await Product.findById(product._id).populate('category', 'name');
 
     res.status(200).json({

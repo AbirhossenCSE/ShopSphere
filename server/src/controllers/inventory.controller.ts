@@ -5,6 +5,7 @@ import { Product } from '../models/product.model';
 import { StockMovement } from '../models/stockMovement.model';
 import { manualAdjustmentSchema, stockMovementQuerySchema } from '../validators/inventory.validator';
 import { ApiError } from '../utils/apiError';
+import { logAudit } from '../utils/auditLogger';
 
 export async function getLowStockProducts(
   _req: AuthenticatedRequest,
@@ -97,6 +98,18 @@ export async function adjustStock(
       ],
       { session }
     );
+
+    // Record audit log
+    await logAudit({
+      user: req.user!._id,
+      action: 'STOCK_ADJUSTMENT',
+      entity: 'Product',
+      entityId: product._id.toString(),
+      before: { stock: currentStock },
+      after: { stock: newStock },
+      details: `Manual adjustment of ${qtyChange > 0 ? '+' : ''}${qtyChange} ${product.unit}. Reason: ${reason}`,
+      session,
+    });
 
     await session.commitTransaction();
 

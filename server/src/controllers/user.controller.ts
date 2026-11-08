@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { User } from '../models/user.model';
 import { createSalesmanSchema, updateSalesmanSchema } from '../validators/auth.validator';
 import { ApiError } from '../utils/apiError';
+import { logAudit } from '../utils/auditLogger';
 
 export async function getSalesmen(
   req: AuthenticatedRequest,
@@ -110,6 +111,8 @@ export async function updateSalesman(
       throw ApiError.notFound('Salesman not found');
     }
 
+    const oldStatus = salesman.isActive;
+
     if (parsed.name) salesman.name = parsed.name;
     if (parsed.phone) salesman.phone = parsed.phone;
     if (typeof parsed.isActive === 'boolean') salesman.isActive = parsed.isActive;
@@ -120,6 +123,18 @@ export async function updateSalesman(
     }
 
     await salesman.save();
+
+    if (typeof parsed.isActive === 'boolean' && parsed.isActive !== oldStatus) {
+      await logAudit({
+        user: req.user!._id,
+        action: 'STAFF_STATUS_CHANGE',
+        entity: 'User',
+        entityId: salesman._id.toString(),
+        before: { isActive: oldStatus },
+        after: { isActive: salesman.isActive },
+        details: `Salesman "${salesman.name}" status changed to ${salesman.isActive ? 'Active' : 'Inactive'}`,
+      });
+    }
 
     res.status(200).json({
       success: true,

@@ -1048,3 +1048,4 @@ export const PosBillingPage: React.FC = () => {
 };
 
 export default PosBillingPage;
+

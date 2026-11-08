@@ -199,3 +199,4 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
     </div>
   );
 };
+

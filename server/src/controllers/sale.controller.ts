@@ -6,6 +6,7 @@ import { Product } from '../models/product.model';
 import { StockMovement } from '../models/stockMovement.model';
 import { createSaleSchema, voidSaleSchema } from '../validators/sale.validator';
 import { ApiError } from '../utils/apiError';
+import { logAudit } from '../utils/auditLogger';
 
 // Generate sequential or timestamped Invoice Number: INV-YYYYMMDD-XXXX
 function generateInvoiceNo(): string {
@@ -417,6 +418,18 @@ export async function voidSale(
     sale.voidedBy = req.user!._id as any;
 
     await sale.save({ session });
+
+    // Record audit log for voided sale
+    await logAudit({
+      user: req.user!._id,
+      action: 'SALE_VOIDED',
+      entity: 'Sale',
+      entityId: sale._id.toString(),
+      before: { status: 'completed', total: sale.total },
+      after: { status: 'voided', voidReason: reason },
+      details: `Voided sale ${sale.invoiceNo} (৳${sale.total}). Reason: ${reason}`,
+      session,
+    });
 
     await session.commitTransaction();
 
