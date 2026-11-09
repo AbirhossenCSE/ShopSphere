@@ -10,6 +10,7 @@ import purchaseOrderRoutes from './purchaseOrder.routes';
 import saleRoutes from './sale.routes';
 import reportRoutes from './report.routes';
 import auditLogRoutes from './auditLog.routes';
+import restockRequestRoutes from './restockRequest.routes';
 import { requireDatabase } from '../middleware/database.middleware';
 
 const router = Router();
@@ -22,6 +23,7 @@ router.use('/products', requireDatabase, productRoutes);
 router.use('/inventory', requireDatabase, inventoryRoutes);
 router.use('/suppliers', requireDatabase, supplierRoutes);
 router.use('/purchase-orders', requireDatabase, purchaseOrderRoutes);
+router.use('/restock-requests', requireDatabase, restockRequestRoutes);
 router.use('/sales', requireDatabase, saleRoutes);
 router.use('/reports', requireDatabase, reportRoutes);
 router.use('/audit-logs', requireDatabase, auditLogRoutes);

@@ -30,6 +30,7 @@ const auditLogSchema = new Schema<IAuditLog>(
         'STAFF_STATUS_CHANGE',
         'PURCHASE_RECEIVED',
         'PROFILE_UPDATED',
+        'RESTOCK_REQUEST',
       ],
       required: [true, 'Audit action is required'],
       index: true,

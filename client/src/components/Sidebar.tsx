@@ -22,6 +22,7 @@ import {
   Truck,
   Building2,
   UserCircle,
+  ClipboardList,
   X
 } from 'lucide-react';
 
@@ -47,6 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [isCategoriesMenuOpen, setIsCategoriesMenuOpen] = useState<boolean>(false);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
+  const [pendingRestockCount, setPendingRestockCount] = useState<number>(0);
 
   // Accordion state for Suppliers & Restock sub-menu
   const isSuppliersActive = location.pathname.startsWith('/suppliers');
@@ -65,6 +67,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     api.get<{ success: boolean; data: CategoryDto[] }>('/categories')
       .then((res) => setCategories(res.data.data))
       .catch((err) => console.error('Failed to load categories in sidebar', err));
+
+    api.get('/restock-requests', { params: { status: 'pending', limit: 1 } })
+      .then((res) => {
+        setPendingRestockCount(res.data?.summary?.pending || 0);
+      })
+      .catch(() => {});
 
     if (isOwner) {
       api.get('/inventory/low-stock')
@@ -196,6 +204,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <Package className="w-3.5 h-3.5" />
                       <span>Product Catalog</span>
+                    </Link>
+
+                    {/* Sub 2: Restock Requests (Both Owner & Salesman) */}
+                    <Link
+                      to="/products?tab=requests"
+                      onClick={onClose}
+                      className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isProductsActive && currentTab === 'requests'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <ClipboardList className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Restock Requests</span>
+                      </div>
+                      {pendingRestockCount > 0 && (
+                        <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                          {pendingRestockCount}
+                        </span>
+                      )}
                     </Link>
 
                     {/* Sub 2: Low Stock Alerts (Owner only) */}

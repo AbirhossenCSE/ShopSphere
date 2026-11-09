@@ -24,6 +24,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
   const getPageTitle = () => {
     const path = location.pathname;
     if (path === '/') return 'Store Overview';
+    if (path === '/products/new') return 'Add Master Product';
+    if (path.startsWith('/products/') && path.endsWith('/edit')) return 'Edit Product Details';
     if (path.startsWith('/products')) return 'Products & Inventory';
     if (path.startsWith('/suppliers')) {
       const search = new URLSearchParams(location.search);

@@ -4,12 +4,18 @@ import { ProductUnit } from '@shopsphere/shared';
 export interface IProduct extends Document {
   name: string;
   sku: string;
+  brand?: string;
   category: Types.ObjectId;
   unit: ProductUnit;
   purchasePrice: number;
   sellingPrice: number;
   stock: number;
   minStock: number;
+  batchNo?: string;
+  mfgDate?: Date;
+  expDate?: Date;
+  shelfLocation?: string;
+  description?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -29,6 +35,11 @@ const productSchema = new Schema<IProduct>(
       unique: true,
       trim: true,
       uppercase: true,
+    },
+    brand: {
+      type: String,
+      trim: true,
+      index: true,
     },
     category: {
       type: Schema.Types.ObjectId,
@@ -61,6 +72,25 @@ const productSchema = new Schema<IProduct>(
       type: Number,
       default: 5,
       min: [0, 'Minimum stock level cannot be negative'],
+    },
+    batchNo: {
+      type: String,
+      trim: true,
+    },
+    mfgDate: {
+      type: Date,
+    },
+    expDate: {
+      type: Date,
+      index: true,
+    },
+    shelfLocation: {
+      type: String,
+      trim: true,
+    },
+    description: {
+      type: String,
+      trim: true,
     },
     isActive: {
       type: Boolean,

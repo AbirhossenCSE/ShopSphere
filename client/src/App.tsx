@@ -13,6 +13,7 @@ import { SuppliersPage } from './pages/SuppliersPage';
 import { PosBillingPage } from './pages/PosBillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ProductFormPage } from './pages/ProductFormPage';
 
 const AppLayout: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -63,6 +64,24 @@ const AppLayout: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <ProductsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Add & Edit Product Pages (Owner only) */}
+            <Route
+              path="/products/new"
+              element={
+                <ProtectedRoute requiredRole="owner">
+                  <ProductFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/products/:id/edit"
+              element={
+                <ProtectedRoute requiredRole="owner">
+                  <ProductFormPage />
                 </ProtectedRoute>
               }
             />

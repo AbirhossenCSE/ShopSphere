@@ -12,6 +12,7 @@ export const createProductSchema = z.object({
     .trim()
     .min(1, 'SKU/Barcode cannot be empty')
     .toUpperCase(),
+  brand: z.string().trim().optional(),
   category: z
     .string({ required_error: 'Category ID is required' })
     .regex(/^[0-9a-fA-F]{24}$/, 'Invalid Category ID format'),
@@ -30,17 +31,28 @@ export const createProductSchema = z.object({
     .number()
     .min(0, 'Minimum stock cannot be negative')
     .default(5),
+  batchNo: z.string().trim().optional(),
+  mfgDate: z.string().trim().optional(),
+  expDate: z.string().trim().optional(),
+  shelfLocation: z.string().trim().optional(),
+  description: z.string().trim().optional(),
 });
 
 export const updateProductSchema = z.object({
   name: z.string().trim().min(2).optional(),
   sku: z.string().trim().min(1).toUpperCase().optional(),
+  brand: z.string().trim().optional(),
   category: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid Category ID format').optional(),
   unit: unitEnum.optional(),
   purchasePrice: z.number().min(0).optional(),
   sellingPrice: z.number().min(0).optional(),
   stock: z.number().min(0).optional(),
   minStock: z.number().min(0).optional(),
+  batchNo: z.string().trim().optional(),
+  mfgDate: z.string().trim().optional(),
+  expDate: z.string().trim().optional(),
+  shelfLocation: z.string().trim().optional(),
+  description: z.string().trim().optional(),
   isActive: z.boolean().optional(),
 });
 

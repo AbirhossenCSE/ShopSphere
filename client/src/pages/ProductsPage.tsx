@@ -7,8 +7,11 @@ import {
   ProductDto, 
   CategoryDto, 
   StockMovementDto, 
-  ProductUnit 
+  ProductUnit,
+  RestockRequestDto
 } from '@shopsphere/shared';
+import { RestockRequestModal } from '../components/RestockRequestModal';
+import { DirectRestockModal } from '../components/DirectRestockModal';
 import { 
   Boxes, 
   Plus, 
@@ -27,7 +30,17 @@ import {
   ChevronRight,
   FolderPlus,
   Truck,
-  RotateCcw
+  RotateCcw,
+  ClipboardList,
+  PackagePlus,
+  Flame,
+  Clock,
+  Send,
+  Eye,
+  Check,
+  XCircle,
+  User,
+  ShoppingBag
 } from 'lucide-react';
 
 export const ProductsPage: React.FC = () => {
@@ -37,7 +50,7 @@ export const ProductsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Sync active tab & category filter with URL search params from Sidebar
-  const activeTab = (searchParams.get('tab') as 'catalog' | 'low-stock' | 'movements') || 'catalog';
+  const activeTab = (searchParams.get('tab') as 'catalog' | 'low-stock' | 'movements' | 'requests') || 'catalog';
   const selectedCategory = searchParams.get('category') || '';
 
   const handleCategoryChange = (catId: string) => {
@@ -57,6 +70,24 @@ export const ProductsPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [totalProducts, setTotalProducts] = useState<number>(0);
 
+  // Restock Requests State
+  const [requests, setRequests] = useState<RestockRequestDto[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState<boolean>(false);
+  const [requestsSummary, setRequestsSummary] = useState({
+    total: 0,
+    pending: 0,
+    approved: 0,
+    fulfilled: 0,
+  });
+  const [requestStatusFilter, setRequestStatusFilter] = useState<string>('all');
+  const [requestPriorityFilter, setRequestPriorityFilter] = useState<string>('all');
+
+  // Restock Request Modals State
+  const [isRestockModalOpen, setIsRestockModalOpen] = useState<boolean>(false);
+  const [requestingProduct, setRequestingProduct] = useState<ProductDto | null>(null);
+  const [isDirectRestockModalOpen, setIsDirectRestockModalOpen] = useState<boolean>(false);
+  const [directRestockRequest, setDirectRestockRequest] = useState<RestockRequestDto | null>(null);
+
   // Low Stock Alerts State
   const [lowStockData, setLowStockData] = useState<{
     outOfStock: any[];
@@ -72,23 +103,10 @@ export const ProductsPage: React.FC = () => {
   const [movementsLoading, setMovementsLoading] = useState<boolean>(false);
 
   // Modals State
-  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<ProductDto | null>(null);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<ProductDto | null>(null);
 
   // Form States
-  const [productForm, setProductForm] = useState({
-    name: '',
-    sku: '',
-    category: '',
-    unit: 'pcs' as ProductUnit,
-    purchasePrice: 0,
-    sellingPrice: 0,
-    stock: 0,
-    minStock: 5,
-  });
-
   const [categoryForm, setCategoryForm] = useState({
     name: '',
     description: '',
@@ -164,85 +182,81 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  // Fetch Restock Requests
+  const fetchRequests = async () => {
+    try {
+      setRequestsLoading(true);
+      const params: any = {};
+      if (requestStatusFilter !== 'all') params.status = requestStatusFilter;
+      if (requestPriorityFilter !== 'all') params.priority = requestPriorityFilter;
+
+      const res = await api.get('/restock-requests', { params });
+      setRequests(res.data.data || []);
+      if (res.data.summary) {
+        setRequestsSummary(res.data.summary);
+      }
+    } catch (err) {
+      console.error('Failed to load restock requests', err);
+    } finally {
+      setRequestsLoading(false);
+    }
+  };
+
+  // Owner Approve Restock Request
+  const handleApproveRequest = async (reqItem: RestockRequestDto) => {
+    try {
+      await api.patch(`/restock-requests/${reqItem._id}/review`, {
+        status: 'approved',
+        ownerNotes: 'Approved by owner for store restocking',
+      });
+      toast.success(`Restock request for "${reqItem.product.name}" approved!`, 'Request Approved');
+      fetchRequests();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to approve restock request');
+    }
+  };
+
+  // Owner Reject Restock Request
+  const handleRejectRequest = async (reqItem: RestockRequestDto) => {
+    const reasonPrompt = window.prompt(
+      `Please provide a note/reason for rejecting "${reqItem.product.name}":`,
+      'Alternative brand in stock'
+    );
+    if (reasonPrompt === null) return;
+
+    try {
+      await api.patch(`/restock-requests/${reqItem._id}/review`, {
+        status: 'rejected',
+        ownerNotes: reasonPrompt.trim() || 'Rejected by shop owner',
+      });
+      toast.info(`Restock request for "${reqItem.product.name}" marked as rejected.`, 'Request Rejected');
+      fetchRequests();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to reject restock request');
+    }
+  };
+
   useEffect(() => {
     fetchCategories();
     fetchLowStock();
+    fetchRequests();
   }, []);
 
   useEffect(() => {
     if (activeTab === 'catalog') {
       fetchProducts(page);
+    } else if (activeTab === 'requests') {
+      fetchRequests();
     } else if (activeTab === 'low-stock') {
       fetchLowStock();
     } else if (activeTab === 'movements') {
       fetchMovements();
     }
-  }, [activeTab, selectedCategory, stockStatus]);
+  }, [activeTab, selectedCategory, stockStatus, requestStatusFilter, requestPriorityFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     fetchProducts(1);
-  };
-
-  // Open Create Product Modal
-  const openCreateProductModal = () => {
-    setEditingProduct(null);
-    setProductForm({
-      name: '',
-      sku: '',
-      category: categories[0]?._id || '',
-      unit: 'pcs',
-      purchasePrice: 0,
-      sellingPrice: 0,
-      stock: 0,
-      minStock: 5,
-    });
-    setFormError(null);
-    setIsProductModalOpen(true);
-  };
-
-  // Open Edit Product Modal
-  const openEditProductModal = (product: ProductDto) => {
-    setEditingProduct(product);
-    const catId = typeof product.category === 'object' ? product.category._id : product.category;
-    setProductForm({
-      name: product.name,
-      sku: product.sku,
-      category: catId,
-      unit: product.unit,
-      purchasePrice: product.purchasePrice || 0,
-      sellingPrice: product.sellingPrice,
-      stock: product.stock,
-      minStock: product.minStock,
-    });
-    setFormError(null);
-    setIsProductModalOpen(true);
-  };
-
-  // Save Product (Create or Update)
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    setActionLoading(true);
-
-    try {
-      if (editingProduct) {
-        await api.put(`/products/${editingProduct._id}`, productForm);
-        toast.success(`Product "${productForm.name}" updated successfully!`);
-      } else {
-        await api.post('/products', productForm);
-        toast.success(`Product "${productForm.name}" created successfully!`);
-      }
-      setIsProductModalOpen(false);
-      fetchProducts(page);
-      fetchLowStock();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || 'Failed to save product';
-      setFormError(msg);
-      toast.error(msg);
-    } finally {
-      setActionLoading(false);
-    }
   };
 
   // Create Category
@@ -302,6 +316,14 @@ export const ProductsPage: React.FC = () => {
 
   // Dynamic header based on active tab
   const getHeaderInfo = () => {
+    if (activeTab === 'requests') {
+      return {
+        title: 'Restock Requests',
+        subtitle: 'Salesman inventory replenishment demands, owner purchase reviews, and stock updates',
+        icon: <ClipboardList className="w-6 h-6 text-emerald-600" />,
+        iconBg: 'bg-emerald-50 text-emerald-600',
+      };
+    }
     if (activeTab === 'low-stock') {
       return {
         title: 'Low Stock Alerts',
@@ -350,30 +372,61 @@ export const ProductsPage: React.FC = () => {
           </div>
         </div>
 
-        {isOwner && activeTab === 'catalog' && (
-          <div className="flex items-center gap-2.5">
+        {/* Action Header Buttons */}
+        <div className="flex items-center gap-2.5">
+          {activeTab === 'requests' && (
             <button
               type="button"
               onClick={() => {
-                setFormError(null);
-                setIsCategoryModalOpen(true);
+                setRequestingProduct(null);
+                setIsRestockModalOpen(true);
               }}
-              className="flex items-center gap-2 bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all"
+              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
             >
-              <FolderPlus className="w-4 h-4 text-slate-500" />
-              <span>New Category</span>
+              <PackagePlus className="w-4 h-4" />
+              <span>+ New Restock Request</span>
             </button>
+          )}
 
+          {activeTab === 'catalog' && !isOwner && (
             <button
               type="button"
-              onClick={openCreateProductModal}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
+              onClick={() => {
+                setRequestingProduct(null);
+                setIsRestockModalOpen(true);
+              }}
+              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Product</span>
+              <PackagePlus className="w-4 h-4" />
+              <span>+ Request Restock</span>
             </button>
-          </div>
-        )}
+          )}
+
+          {isOwner && activeTab === 'catalog' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setIsCategoryModalOpen(true);
+                }}
+                className="flex items-center gap-2 bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition-all"
+              >
+                <FolderPlus className="w-4 h-4 text-slate-500" />
+                <span>New Category</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/products/new')}
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-md shadow-emerald-600/20 transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Product</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Summary KPI Stat Cards (Matching SuppliersPage & Dashboard aesthetic) */}
@@ -565,7 +618,7 @@ export const ProductsPage: React.FC = () => {
                       <th className="px-6 py-4">SELLING PRICE</th>
                       {isOwner && <th className="px-6 py-4">PURCHASE COST</th>}
                       <th className="px-6 py-4">CURRENT STOCK</th>
-                      {isOwner && <th className="px-6 py-4 text-right">ACTIONS</th>}
+                      <th className="px-6 py-4 text-right">ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -577,8 +630,33 @@ export const ProductsPage: React.FC = () => {
                       return (
                         <tr key={p._id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="px-6 py-4">
-                            <div className="font-bold text-slate-900 text-sm">{p.name}</div>
-                            <div className="text-xs font-mono text-slate-400 mt-0.5">SKU: {p.sku}</div>
+                            <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                              <span>{p.name}</span>
+                              {p.brand && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                  {p.brand}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400 font-mono">
+                              <span>SKU: {p.sku}</span>
+                              {p.shelfLocation && (
+                                <>
+                                  <span>•</span>
+                                  <span className="font-sans text-slate-500 font-medium">
+                                    📍 {p.shelfLocation}
+                                  </span>
+                                </>
+                              )}
+                              {p.expDate && (
+                                <>
+                                  <span>•</span>
+                                  <span className="font-sans text-slate-500 font-medium">
+                                    Exp: {new Date(p.expDate).toLocaleDateString()}
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </td>
                           <td className="px-6 py-4">
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
@@ -615,8 +693,8 @@ export const ProductsPage: React.FC = () => {
                               </span>
                             )}
                           </td>
-                          {isOwner && (
-                            <td className="px-6 py-4 text-right">
+                          <td className="px-6 py-4 text-right">
+                            {isOwner ? (
                               <div className="flex items-center justify-end gap-1">
                                 {(isLowStock || isOutOfStock) && (
                                   <button
@@ -646,15 +724,36 @@ export const ProductsPage: React.FC = () => {
 
                                 <button
                                   type="button"
-                                  onClick={() => openEditProductModal(p)}
+                                  onClick={() => navigate(`/products/${p._id}/edit`)}
                                   className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-                                  title="Edit Product"
+                                  title="Edit Product Details"
                                 >
                                   <Edit2 className="w-4 h-4" />
                                 </button>
                               </div>
-                            </td>
-                          )}
+                            ) : (
+                              <div className="flex items-center justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRequestingProduct(p);
+                                    setIsRestockModalOpen(true);
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                                    isOutOfStock
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 shadow-xs'
+                                      : isLowStock
+                                      ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                  }`}
+                                  title="Request owner to restock this product"
+                                >
+                                  <PackagePlus className="w-3.5 h-3.5" />
+                                  <span>Request Restock</span>
+                                </button>
+                              </div>
+                            )}
+                          </td>
                         </tr>
                       );
                     })}
@@ -694,9 +793,381 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
+      {/* TAB: RESTOCK REQUESTS (Both Owner & Salesman)                             */}
+      {/* ========================================================================= */}
+      {activeTab === 'requests' && (
+        <div className="space-y-6">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                  Pending Review
+                </p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">
+                  {requestsSummary.pending}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">Awaiting owner approval</p>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <Clock className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
+                  Approved / Ordered
+                </p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">
+                  {requestsSummary.approved}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">Procurement in progress</p>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+                  Fulfilled & Restocked
+                </p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">
+                  {requestsSummary.fulfilled}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">Stock replenished</p>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <PackageCheck className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Total Requests
+                </p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">
+                  {requestsSummary.total}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">Lifetime demand logs</p>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                <ClipboardList className="w-6 h-6" />
+              </div>
+            </div>
+          </div>
+
+          {/* Filter Toolbar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold uppercase text-slate-400 mr-1">Status:</span>
+              {[
+                { key: 'all', label: `All (${requestsSummary.total})` },
+                { key: 'pending', label: `Pending (${requestsSummary.pending})` },
+                { key: 'approved', label: `Approved (${requestsSummary.approved})` },
+                { key: 'fulfilled', label: `Fulfilled (${requestsSummary.fulfilled})` },
+                { key: 'rejected', label: 'Rejected' },
+              ].map((st) => (
+                <button
+                  key={st.key}
+                  onClick={() => setRequestStatusFilter(st.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    requestStatusFilter === st.key
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase text-slate-400 mr-1">Urgency:</span>
+              <button
+                onClick={() => setRequestPriorityFilter(requestPriorityFilter === 'urgent' ? 'all' : 'urgent')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all ${
+                  requestPriorityFilter === 'urgent'
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5" />
+                <span>Urgent Only</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Requests Table */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            {requestsLoading ? (
+              <div className="py-20 text-center text-slate-500 text-sm">
+                <div className="w-8 h-8 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                Loading restock requests...
+              </div>
+            ) : requests.length === 0 ? (
+              <div className="py-20 text-center text-slate-500 p-6">
+                <ClipboardList className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                <h3 className="text-base font-bold text-slate-700">No restock requests found</h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  When a salesman requests replenishment for low-stock items, it will appear here.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRequestingProduct(null);
+                    setIsRestockModalOpen(true);
+                  }}
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                >
+                  <PackagePlus className="w-4 h-4" />
+                  <span>+ Create Restock Request</span>
+                </button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-6 py-4">PRODUCT & CURRENT STOCK</th>
+                      <th className="px-6 py-4">REQUESTED DEMAND</th>
+                      <th className="px-6 py-4">REQUESTED BY</th>
+                      <th className="px-6 py-4">PRIORITY</th>
+                      <th className="px-6 py-4">STATUS</th>
+                      <th className="px-6 py-4">NOTES & TIMELINE</th>
+                      <th className="px-6 py-4 text-right">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {requests.map((reqItem) => {
+                      const prod = reqItem.product;
+                      const isUrgent = reqItem.priority === 'urgent';
+                      const requesterName =
+                        typeof reqItem.requestedBy === 'object' ? reqItem.requestedBy?.name : 'Staff';
+                      const requesterRole =
+                        typeof reqItem.requestedBy === 'object' ? reqItem.requestedBy?.role : 'salesman';
+
+                      return (
+                        <tr key={reqItem._id} className="hover:bg-slate-50/70 transition-colors">
+                          {/* Product */}
+                          <td className="px-6 py-4">
+                            <div className="font-bold text-slate-900 text-sm">{prod?.name || 'Unknown Product'}</div>
+                            <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400 font-mono">
+                              <span>SKU: {prod?.sku}</span>
+                              <span>•</span>
+                              <span className="font-sans font-semibold text-slate-600">
+                                Current: {prod?.stock !== undefined ? `${prod.stock} ${prod.unit}` : '—'}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Requested Qty */}
+                          <td className="px-6 py-4">
+                            <span className="text-base font-black text-slate-900">
+                              {reqItem.requestedQty}
+                            </span>{' '}
+                            <span className="text-xs font-bold text-slate-500 uppercase font-mono">
+                              {prod?.unit || 'units'}
+                            </span>
+                          </td>
+
+                          {/* Requested By */}
+                          <td className="px-6 py-4 text-xs">
+                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                              <User className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{requesterName}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 capitalize mt-0.5">
+                              {requesterRole} • {new Date(reqItem.createdAt).toLocaleDateString()}
+                            </div>
+                          </td>
+
+                          {/* Priority */}
+                          <td className="px-6 py-4">
+                            {isUrgent ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                                <Flame className="w-3.5 h-3.5" />
+                                Urgent
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                                Routine
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Status */}
+                          <td className="px-6 py-4">
+                            {reqItem.status === 'pending' && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                <Clock className="w-3.5 h-3.5" />
+                                Pending Review
+                              </span>
+                            )}
+                            {reqItem.status === 'approved' && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Approved (Buying)
+                              </span>
+                            )}
+                            {reqItem.status === 'fulfilled' && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                                <PackageCheck className="w-3.5 h-3.5" />
+                                Fulfilled & Stocked
+                              </span>
+                            )}
+                            {reqItem.status === 'rejected' && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                                <XCircle className="w-3.5 h-3.5" />
+                                Rejected
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Notes */}
+                          <td className="px-6 py-4 text-xs max-w-xs">
+                            {reqItem.reason && (
+                              <p className="text-slate-700 italic">
+                                "{reqItem.reason}"
+                              </p>
+                            )}
+                            {reqItem.ownerNotes && (
+                              <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                                Owner note: {reqItem.ownerNotes}
+                              </p>
+                            )}
+                            {reqItem.fulfilledAt && (
+                              <p className="text-[10px] text-slate-400 mt-0.5">
+                                Restocked {new Date(reqItem.fulfilledAt).toLocaleDateString()}
+                              </p>
+                            )}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="px-6 py-4 text-right">
+                            {isOwner ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                {reqItem.status === 'pending' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleApproveRequest(reqItem)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+                                      title="Approve Restock Request"
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                      <span>Approve</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setDirectRestockRequest(reqItem);
+                                        setIsDirectRestockModalOpen(true);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors"
+                                      title="Direct Restock & Add to Inventory Now"
+                                    >
+                                      <PackageCheck className="w-3.5 h-3.5" />
+                                      <span>+ Add Stock</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRejectRequest(reqItem)}
+                                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                      title="Reject Request"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
+
+                                {reqItem.status === 'approved' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setDirectRestockRequest(reqItem);
+                                        setIsDirectRestockModalOpen(true);
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all"
+                                      title="Add purchased goods directly to stock"
+                                    >
+                                      <PackageCheck className="w-3.5 h-3.5" />
+                                      <span>+ Add Stock</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        navigate(`/suppliers?tab=orders&action=create&productId=${prod?._id}`)
+                                      }
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+                                      title="Create Restock Purchase Order"
+                                    >
+                                      <Truck className="w-3.5 h-3.5" />
+                                      <span>PO</span>
+                                    </button>
+                                  </>
+                                )}
+
+                                {reqItem.status === 'fulfilled' && (
+                                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                    <span>Stock Restocked</span>
+                                  </span>
+                                )}
+
+                                {reqItem.status === 'rejected' && (
+                                  <span className="text-xs font-medium text-slate-400">
+                                    Closed
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-end">
+                                {reqItem.status === 'pending' && (
+                                  <span className="text-xs text-amber-700 font-semibold bg-amber-50 px-2.5 py-1 rounded-lg">
+                                    Waiting for Owner
+                                  </span>
+                                )}
+                                {reqItem.status === 'approved' && (
+                                  <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg">
+                                    Approved • Buying
+                                  </span>
+                                )}
+                                {reqItem.status === 'fulfilled' && (
+                                  <span className="text-xs text-blue-700 font-bold bg-blue-50 px-2.5 py-1 rounded-lg">
+                                    Stock Added ✓
+                                  </span>
+                                )}
+                                {reqItem.status === 'rejected' && (
+                                  <span className="text-xs text-rose-700 font-medium bg-rose-50 px-2.5 py-1 rounded-lg">
+                                    Rejected
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* TAB 2: LOW STOCK ALERTS                                                   */}
       {/* ========================================================================= */}
-      {activeTab === 'low-stock' && isOwner && (
+      {activeTab === 'low-stock' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-rose-50 border border-rose-200 p-5 rounded-2xl flex items-center justify-between">
@@ -763,26 +1234,42 @@ export const ProductsPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right space-x-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAdjustingProduct(item);
-                              setAdjustForm({ direction: 'add', quantity: item.suggestedRestockQty, reason: 'Restock addition' });
-                            }}
-                            className="text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"
-                          >
-                            Manual Adjust
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigate(`/suppliers?tab=orders&action=create&productId=${item._id}`);
-                            }}
-                            className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition-all"
-                          >
-                            <Truck className="w-3.5 h-3.5" />
-                            <span>Restock PO</span>
-                          </button>
+                          {isOwner ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdjustingProduct(item);
+                                  setAdjustForm({ direction: 'add', quantity: item.suggestedRestockQty, reason: 'Restock addition' });
+                                }}
+                                className="text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition-colors"
+                              >
+                                Manual Adjust
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigate(`/suppliers?tab=orders&action=create&productId=${item._id}`);
+                                }}
+                                className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition-all"
+                              >
+                                <Truck className="w-3.5 h-3.5" />
+                                <span>Restock PO</span>
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRequestingProduct(item);
+                                setIsRestockModalOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-xl shadow-sm transition-all"
+                            >
+                              <PackagePlus className="w-3.5 h-3.5" />
+                              <span>Request Restock</span>
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -866,167 +1353,7 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 1: ADD / EDIT PRODUCT                                               */}
-      {/* ========================================================================= */}
-      {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
-              <h3 className="text-lg font-bold text-slate-900">
-                {editingProduct ? 'Edit Product' : 'Add New Product'}
-              </h3>
-              <button onClick={() => setIsProductModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {formError && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold uppercase text-slate-600 mb-1">Product Name</label>
-                <input
-                  type="text"
-                  required
-                  value={productForm.name}
-                  onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                  placeholder="e.g. Miniket Rice 5kg"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">SKU / Barcode</label>
-                  <input
-                    type="text"
-                    required
-                    value={productForm.sku}
-                    onChange={(e) => setProductForm({ ...productForm, sku: e.target.value.toUpperCase() })}
-                    placeholder="e.g. RICE-001"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">Category</label>
-                  <select
-                    required
-                    value={productForm.category}
-                    onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="" disabled>Select category</option>
-                    {categories.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">Unit</label>
-                  <select
-                    value={productForm.unit}
-                    onChange={(e) => setProductForm({ ...productForm, unit: e.target.value as ProductUnit })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="pcs">pcs</option>
-                    <option value="kg">kg</option>
-                    <option value="litre">litre</option>
-                    <option value="packet">packet</option>
-                    <option value="gm">gm</option>
-                    <option value="box">box</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">Selling Price (৳)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    value={productForm.sellingPrice}
-                    onChange={(e) => setProductForm({ ...productForm, sellingPrice: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">Purchase Cost (৳)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    value={productForm.purchasePrice}
-                    onChange={(e) => setProductForm({ ...productForm, purchasePrice: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">
-                    {editingProduct ? 'Current Stock' : 'Initial Stock'}
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    value={productForm.stock}
-                    onChange={(e) => setProductForm({ ...productForm, stock: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase text-slate-600 mb-1">Min Stock Alert Level</label>
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={productForm.minStock}
-                    onChange={(e) => setProductForm({ ...productForm, minStock: parseInt(e.target.value) || 0 })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsProductModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-50"
-                >
-                  {actionLoading ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Product'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* MODAL 2: CREATE CATEGORY                                                  */}
+      {/* MODAL: CREATE CATEGORY                                                    */}
       {/* ========================================================================= */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
@@ -1190,6 +1517,40 @@ export const ProductsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 4: SUBMIT RESTOCK REQUEST                                           */}
+      {/* ========================================================================= */}
+      <RestockRequestModal
+        isOpen={isRestockModalOpen}
+        onClose={() => {
+          setIsRestockModalOpen(false);
+          setRequestingProduct(null);
+        }}
+        product={requestingProduct}
+        products={products}
+        onSuccess={() => {
+          fetchRequests();
+          fetchProducts(page);
+        }}
+      />
+
+      {/* ========================================================================= */}
+      {/* MODAL 5: DIRECT RESTOCK (OWNER FULFILLMENT & INVENTORY INCREMENT)        */}
+      {/* ========================================================================= */}
+      <DirectRestockModal
+        isOpen={isDirectRestockModalOpen}
+        onClose={() => {
+          setIsDirectRestockModalOpen(false);
+          setDirectRestockRequest(null);
+        }}
+        request={directRestockRequest}
+        onSuccess={() => {
+          fetchRequests();
+          fetchProducts(page);
+          fetchLowStock();
+        }}
+      />
     </div>
   );
 };

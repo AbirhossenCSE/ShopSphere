@@ -33,12 +33,13 @@ export async function getProducts(
       filter.category = category;
     }
 
-    // Keyword search on name or SKU
+    // Keyword search on name, SKU, or brand
     if (q && typeof q === 'string' && q.trim()) {
       const trimmed = q.trim();
       filter.$or = [
         { name: { $regex: trimmed, $options: 'i' } },
         { sku: { $regex: trimmed, $options: 'i' } },
+        { brand: { $regex: trimmed, $options: 'i' } },
       ];
     }
 
@@ -156,6 +157,8 @@ export async function createProduct(
 
     const product = await Product.create({
       ...parsed,
+      mfgDate: parsed.mfgDate ? new Date(parsed.mfgDate) : undefined,
+      expDate: parsed.expDate ? new Date(parsed.expDate) : undefined,
       isActive: true,
     });
 
@@ -210,11 +213,17 @@ export async function updateProduct(
     const oldSellingPrice = product.sellingPrice;
 
     if (parsed.name) product.name = parsed.name;
+    if (parsed.brand !== undefined) product.brand = parsed.brand;
     if (parsed.unit) product.unit = parsed.unit;
     if (parsed.purchasePrice !== undefined) product.purchasePrice = parsed.purchasePrice;
     if (parsed.sellingPrice !== undefined) product.sellingPrice = parsed.sellingPrice;
     if (parsed.stock !== undefined) product.stock = parsed.stock;
     if (parsed.minStock !== undefined) product.minStock = parsed.minStock;
+    if (parsed.batchNo !== undefined) product.batchNo = parsed.batchNo;
+    if (parsed.mfgDate !== undefined) product.mfgDate = parsed.mfgDate ? new Date(parsed.mfgDate) : undefined;
+    if (parsed.expDate !== undefined) product.expDate = parsed.expDate ? new Date(parsed.expDate) : undefined;
+    if (parsed.shelfLocation !== undefined) product.shelfLocation = parsed.shelfLocation;
+    if (parsed.description !== undefined) product.description = parsed.description;
     if (parsed.isActive !== undefined) product.isActive = parsed.isActive;
 
     await product.save();

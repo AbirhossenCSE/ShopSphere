@@ -9,6 +9,7 @@ import {
   PaymentMethod,
 } from '@shopsphere/shared';
 import { PrintReceiptModal } from '../components/PrintReceiptModal';
+import { RestockRequestModal } from '../components/RestockRequestModal';
 import {
   ShoppingCart,
   Search,
@@ -32,6 +33,7 @@ import {
   ShieldAlert,
   Printer,
   Boxes,
+  PackagePlus,
 } from 'lucide-react';
 
 interface CartItem {
@@ -72,6 +74,10 @@ export const PosBillingPage: React.FC = () => {
   const [voidingSale, setVoidingSale] = useState<SaleDto | null>(null);
   const [voidReason, setVoidReason] = useState<string>('');
   const [voidLoading, setVoidLoading] = useState<boolean>(false);
+
+  // Restock Request Modal
+  const [isRestockModalOpen, setIsRestockModalOpen] = useState<boolean>(false);
+  const [requestingProduct, setRequestingProduct] = useState<ProductDto | null>(null);
 
   // Ref for auto-focusing search bar
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -556,19 +562,30 @@ export const PosBillingPage: React.FC = () => {
                           ৳{product.sellingPrice.toFixed(2)}
                         </span>
 
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                            isOutOfStock
-                              ? 'bg-rose-100 text-rose-800'
-                              : isLowStock
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {isOutOfStock
-                            ? 'Stock: 0'
-                            : `${product.stock} ${product.unit}`}
-                        </span>
+                        {isOutOfStock ? (
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRequestingProduct(product);
+                              setIsRestockModalOpen(true);
+                            }}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+                            title="Request Owner to Restock Product"
+                          >
+                            <PackagePlus className="w-3 h-3 text-amber-700" />
+                            <span>Request Stock</span>
+                          </span>
+                        ) : (
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                              isLowStock
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {product.stock} {product.unit}
+                          </span>
+                        )}
                       </div>
                     </button>
                   );
@@ -1048,6 +1065,17 @@ export const PosBillingPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Restock Demand Request Modal from POS Counter */}
+      <RestockRequestModal
+        isOpen={isRestockModalOpen}
+        onClose={() => {
+          setIsRestockModalOpen(false);
+          setRequestingProduct(null);
+        }}
+        product={requestingProduct}
+        products={products}
+      />
     </div>
   );
 };
