@@ -12,6 +12,7 @@ import { ProductsPage } from './pages/ProductsPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { PosBillingPage } from './pages/PosBillingPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 const AppLayout: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -92,6 +93,16 @@ const AppLayout: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <PosBillingPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* User Profile & Account Settings (Protected for all authenticated staff) */}
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />

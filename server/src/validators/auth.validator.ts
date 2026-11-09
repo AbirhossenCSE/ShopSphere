@@ -35,3 +35,25 @@ export const updateSalesmanSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name must be at least 2 characters').optional(),
+    phone: z.string().trim().min(6, 'Phone number must be at least 6 digits').optional(),
+    email: z.string().trim().min(3, 'Email/username must be at least 3 characters').optional(),
+    currentPassword: z.string().optional(),
+    newPassword: z.string().min(6, 'New password must be at least 6 characters').optional().or(z.literal('')),
+  })
+  .refine(
+    (data) => {
+      if (data.newPassword && data.newPassword.trim().length > 0) {
+        return !!data.currentPassword && data.currentPassword.trim().length > 0;
+      }
+      return true;
+    },
+    {
+      message: 'Current password is required to set a new password',
+      path: ['currentPassword'],
+    }
+  );
+
+

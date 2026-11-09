@@ -21,6 +21,7 @@ import {
   FolderPlus,
   Truck,
   Building2,
+  UserCircle,
   X
 } from 'lucide-react';
 
@@ -409,6 +410,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span>Staff Management</span>
               </Link>
             )}
+
+            {/* 5. User Profile & Account Settings */}
+            {isAuthenticated && (
+              <Link
+                to="/profile"
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  isActive('/profile')
+                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <UserCircle className="w-4 h-4 text-slate-400" />
+                <span>My Profile</span>
+              </Link>
+            )}
           </nav>
         </div>
 
@@ -416,26 +433,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="p-4 border-t border-slate-100 bg-slate-50/50">
           {isAuthenticated && user ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-xs flex-shrink-0">
-                    {user.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate flex items-center gap-1">
-                      {isOwner ? (
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                      ) : (
-                        <UserCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                      )}
-                      <span className="truncate">{user.name}</span>
-                    </p>
-                    <p className="text-[10px] text-slate-500 font-medium capitalize">
-                      {user.role} ({user.phone || user.email})
-                    </p>
-                  </div>
+              <Link
+                to="/profile"
+                onClick={onClose}
+                className="flex items-center space-x-2.5 min-w-0 p-1.5 -m-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-200/80 transition-all group cursor-pointer"
+                title="View & Edit Profile"
+              >
+                <div className="w-8 h-8 rounded-full bg-slate-200 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center text-slate-700 font-bold text-xs flex-shrink-0 transition-colors">
+                  {user.name.charAt(0).toUpperCase()}
                 </div>
-              </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-900 truncate flex items-center gap-1 group-hover:text-emerald-700 transition-colors">
+                    {isOwner ? (
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                    ) : (
+                      <UserCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                    )}
+                    <span className="truncate">{user.name}</span>
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-medium capitalize truncate">
+                    {user.role} ({user.phone || user.email})
+                  </p>
+                </div>
+              </Link>
 
               <button
                 onClick={handleLogout}

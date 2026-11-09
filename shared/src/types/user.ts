@@ -30,3 +30,11 @@ export interface UpdateSalesmanInput {
   isActive?: boolean;
 }
 
+export interface UpdateProfileInput {
+  name?: string;
+  phone?: string;
+  email?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+

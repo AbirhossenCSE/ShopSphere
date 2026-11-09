@@ -29,6 +29,7 @@ const auditLogSchema = new Schema<IAuditLog>(
         'SALE_VOIDED',
         'STAFF_STATUS_CHANGE',
         'PURCHASE_RECEIVED',
+        'PROFILE_UPDATED',
       ],
       required: [true, 'Audit action is required'],
       index: true,

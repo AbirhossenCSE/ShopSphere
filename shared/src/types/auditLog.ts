@@ -5,7 +5,8 @@ export type AuditAction =
   | 'STOCK_ADJUSTMENT'
   | 'SALE_VOIDED'
   | 'STAFF_STATUS_CHANGE'
-  | 'PURCHASE_RECEIVED';
+  | 'PURCHASE_RECEIVED'
+  | 'PROFILE_UPDATED';
 
 export interface AuditLogDto {
   _id: string;

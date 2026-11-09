@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { Menu, CheckCircle2, AlertCircle, Activity } from 'lucide-react';
 
@@ -8,6 +9,7 @@ interface TopHeaderProps {
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
+  const { user } = useAuth();
   const location = useLocation();
   const [health, setHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -30,6 +32,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
     }
     if (path.startsWith('/staff')) return 'Staff & Salesmen Management';
     if (path.startsWith('/pos')) return 'POS Billing Counter';
+    if (path.startsWith('/profile')) return 'User Profile & Security';
     if (path.startsWith('/login')) return 'Sign In';
     return 'ShopSphere POS';
   };
@@ -51,8 +54,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
         </h2>
       </div>
 
-      {/* Right: API Health Indicator */}
-      <div className="flex items-center gap-2">
+      {/* Right: API Health Indicator & Profile Shortcut */}
+      <div className="flex items-center gap-2.5">
         {loading ? (
           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500 animate-pulse">
             <Activity className="w-3 h-3 mr-1 animate-spin" />
@@ -70,6 +73,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
             <span className="hidden sm:inline">DB Disconnected</span>
             <span className="sm:hidden">Offline</span>
           </span>
+        )}
+
+        {/* Quick User Profile Pill */}
+        {user && (
+          <Link
+            to="/profile"
+            className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full text-xs font-semibold text-slate-700 transition-colors"
+            title="Manage Profile & Password"
+          >
+            <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold">
+              {user.name.charAt(0).toUpperCase()}
+            </div>
+            <span className="hidden sm:inline font-bold text-slate-800 truncate max-w-[120px]">
+              {user.name}
+            </span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase px-1.5 py-0.2 bg-white rounded border border-slate-200">
+              {user.role}
+            </span>
+          </Link>
         )}
       </div>
     </header>

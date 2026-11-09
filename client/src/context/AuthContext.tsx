@@ -11,6 +11,7 @@ interface AuthContextType {
   isSalesman: boolean;
   login: (email: string, password: string) => Promise<UserDto>;
   logout: () => void;
+  updateUser: (updatedUser: UserDto) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -63,6 +64,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  const updateUser = (updatedUser: UserDto) => {
+    setUser(updatedUser);
+  };
+
   const isOwner = user?.role === 'owner';
   const isSalesman = user?.role === 'salesman';
 
@@ -77,6 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isSalesman,
         login,
         logout,
+        updateUser,
       }}
     >
       {children}
