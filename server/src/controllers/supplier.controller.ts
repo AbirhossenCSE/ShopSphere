@@ -12,9 +12,43 @@ export async function getSuppliers(
 ): Promise<void> {
   try {
     const suppliers = await Supplier.find().sort({ name: 1 });
+
+    // Aggregate Purchase Order statistics for each supplier
+    const poStats = await PurchaseOrder.aggregate([
+      {
+        $group: {
+          _id: '$supplier',
+          totalOrders: { $sum: 1 },
+          totalSpend: { $sum: '$totalAmount' },
+          lastOrderDate: { $max: '$createdAt' },
+        },
+      },
+    ]);
+
+    const statsMap = new Map<string, { totalOrders: number; totalSpend: number; lastOrderDate?: string }>();
+    poStats.forEach((stat) => {
+      if (stat._id) {
+        statsMap.set(stat._id.toString(), {
+          totalOrders: stat.totalOrders || 0,
+          totalSpend: Math.round((stat.totalSpend || 0) * 100) / 100,
+          lastOrderDate: stat.lastOrderDate,
+        });
+      }
+    });
+
+    const enriched = suppliers.map((sup) => {
+      const stats = statsMap.get(sup._id.toString()) || { totalOrders: 0, totalSpend: 0 };
+      return {
+        ...sup.toObject(),
+        totalOrders: stats.totalOrders,
+        totalSpend: stats.totalSpend,
+        lastOrderDate: stats.lastOrderDate,
+      };
+    });
+
     res.status(200).json({
       success: true,
-      data: suppliers,
+      data: enriched,
     });
   } catch (error) {
     next(error);
@@ -28,14 +62,28 @@ export async function getSupplierById(
 ): Promise<void> {
   try {
     const { id } = req.params;
-    const supplier = await Supplier.findById(id);
+    const [supplier, orders] = await Promise.all([
+      Supplier.findById(id),
+      PurchaseOrder.find({ supplier: id })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .select('poNumber status totalAmount createdAt items orderedAt receivedAt'),
+    ]);
+
     if (!supplier) {
       throw ApiError.notFound('Supplier not found');
     }
 
+    const totalSpend = orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
     res.status(200).json({
       success: true,
-      data: supplier,
+      data: {
+        ...supplier.toObject(),
+        totalOrders: orders.length,
+        totalSpend: Math.round(totalSpend * 100) / 100,
+        recentOrders: orders,
+      },
     });
   } catch (error) {
     next(error);
@@ -95,7 +143,17 @@ export async function updateSupplier(
     }
 
     if (parsed.phone) supplier.phone = parsed.phone;
+    if (parsed.altPhone !== undefined) supplier.altPhone = parsed.altPhone;
+    if (parsed.contactPerson !== undefined) supplier.contactPerson = parsed.contactPerson;
+    if (parsed.contactDesignation !== undefined) supplier.contactDesignation = parsed.contactDesignation;
+    if (parsed.email !== undefined) supplier.email = parsed.email;
     if (parsed.address !== undefined) supplier.address = parsed.address;
+    if (parsed.city !== undefined) supplier.city = parsed.city;
+    if (parsed.tradeLicense !== undefined) supplier.tradeLicense = parsed.tradeLicense;
+    if (parsed.suppliedBrands !== undefined) supplier.suppliedBrands = parsed.suppliedBrands;
+    if (parsed.paymentTerms !== undefined) supplier.paymentTerms = parsed.paymentTerms;
+    if (parsed.bankInfo !== undefined) supplier.bankInfo = parsed.bankInfo;
+    if (parsed.status !== undefined) supplier.status = parsed.status;
     if (parsed.notes !== undefined) supplier.notes = parsed.notes;
 
     await supplier.save();

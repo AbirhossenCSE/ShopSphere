@@ -5,6 +5,7 @@ import { PurchaseOrder } from '../models/purchaseOrder.model';
 import { Supplier } from '../models/supplier.model';
 import { Product } from '../models/product.model';
 import { StockMovement } from '../models/stockMovement.model';
+import { RestockRequest } from '../models/restockRequest.model';
 import {
   createPurchaseOrderSchema,
   receivePurchaseOrderSchema,
@@ -263,7 +264,35 @@ export async function receiveGoods(
         product.purchasePrice = recItem.newUnitCost;
       }
 
+      // Update batch and expiry information if provided
+      if (recItem.batchNo && recItem.batchNo.trim()) {
+        product.batchNo = recItem.batchNo.trim();
+      }
+      if (recItem.mfgDate && recItem.mfgDate.trim()) {
+        product.mfgDate = new Date(recItem.mfgDate);
+      }
+      if (recItem.expDate && recItem.expDate.trim()) {
+        product.expDate = new Date(recItem.expDate);
+      }
+
       await product.save({ session });
+
+      // Automatically fulfill any pending/approved salesman restock requests for this product
+      await RestockRequest.updateMany(
+        {
+          product: product._id,
+          status: { $in: ['pending', 'approved'] },
+        },
+        {
+          $set: {
+            status: 'fulfilled',
+            fulfilledAt: new Date(),
+            reviewedBy: req.user!._id,
+            ownerNotes: `Auto-fulfilled via received goods on PO ${order.poNumber}`,
+          },
+        },
+        { session }
+      );
 
       // Record immutable stock movement in ledger (INV-2, PO-4)
       await StockMovement.create(

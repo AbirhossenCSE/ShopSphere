@@ -23,6 +23,8 @@ import {
   Building2,
   UserCircle,
   ClipboardList,
+  ShoppingBag,
+  PlusCircle,
   X
 } from 'lucide-react';
 
@@ -42,17 +44,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // Accordion state for Products & Inventory sub-menu
+  // Accordion state for Products & Inventory sub-menu (initially collapsed)
   const isProductsActive = location.pathname.startsWith('/products');
-  const [isProductsMenuOpen, setIsProductsMenuOpen] = useState<boolean>(true);
+  const [isProductsMenuOpen, setIsProductsMenuOpen] = useState<boolean>(false);
   const [isCategoriesMenuOpen, setIsCategoriesMenuOpen] = useState<boolean>(false);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [pendingRestockCount, setPendingRestockCount] = useState<number>(0);
 
-  // Accordion state for Suppliers & Restock sub-menu
+  // Accordion state for Suppliers & Restock sub-menu (initially collapsed)
   const isSuppliersActive = location.pathname.startsWith('/suppliers');
-  const [isSuppliersMenuOpen, setIsSuppliersMenuOpen] = useState<boolean>(true);
+  const [isSuppliersMenuOpen, setIsSuppliersMenuOpen] = useState<boolean>(false);
   const [supplierCount, setSupplierCount] = useState<number>(0);
   const [pendingPoCount, setPendingPoCount] = useState<number>(0);
 
@@ -197,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       to="/products?tab=catalog"
                       onClick={onClose}
                       className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                        isProductsActive && currentTab === 'catalog' && !currentCategory
+                        location.pathname === '/products' && currentTab === 'catalog' && !currentCategory
                           ? 'bg-emerald-50 text-emerald-700 font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                       }`}
@@ -205,6 +207,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <Package className="w-3.5 h-3.5" />
                       <span>Product Catalog</span>
                     </Link>
+
+                    {/* Sub 2: Add New Product (Owner only) */}
+                    {isOwner && (
+                      <Link
+                        to="/products/new"
+                        onClick={onClose}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                          location.pathname === '/products/new'
+                            ? 'bg-emerald-50 text-emerald-700 font-bold'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                        }`}
+                      >
+                        <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Add Product</span>
+                      </Link>
+                    )}
 
                     {/* Sub 2: Restock Requests (Both Owner & Salesman) */}
                     <Link

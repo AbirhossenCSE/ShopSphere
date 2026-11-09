@@ -195,7 +195,7 @@ export async function fulfillRestockRequest(
     }
 
     const { id } = req.params;
-    const { receivedQty, unitCost, notes } = fulfillRestockRequestSchema.parse(req.body);
+    const { receivedQty, unitCost, notes, batchNo, mfgDate, expDate } = fulfillRestockRequestSchema.parse(req.body);
 
     const request = await RestockRequest.findById(id).session(session);
     if (!request) {
@@ -217,6 +217,15 @@ export async function fulfillRestockRequest(
 
     if (unitCost !== undefined && unitCost > 0) {
       product.purchasePrice = unitCost;
+    }
+    if (batchNo && batchNo.trim()) {
+      product.batchNo = batchNo.trim();
+    }
+    if (mfgDate && mfgDate.trim()) {
+      product.mfgDate = new Date(mfgDate);
+    }
+    if (expDate && expDate.trim()) {
+      product.expDate = new Date(expDate);
     }
 
     await product.save({ session });

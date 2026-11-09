@@ -42,5 +42,8 @@ export interface FulfillRestockRequestInput {
   receivedQty: number;
   unitCost?: number;
   notes?: string;
+  batchNo?: string;
+  mfgDate?: string;
+  expDate?: string;
 }
 

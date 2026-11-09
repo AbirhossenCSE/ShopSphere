@@ -30,6 +30,9 @@ export const DirectRestockModal: React.FC<DirectRestockModalProps> = ({
 
   const [receivedQty, setReceivedQty] = useState<number>(10);
   const [unitCost, setUnitCost] = useState<number>(0);
+  const [batchNo, setBatchNo] = useState<string>('');
+  const [mfgDate, setMfgDate] = useState<string>('');
+  const [expDate, setExpDate] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
@@ -37,6 +40,9 @@ export const DirectRestockModal: React.FC<DirectRestockModalProps> = ({
     if (request) {
       setReceivedQty(request.requestedQty || 10);
       setUnitCost(request.product?.purchasePrice || 0);
+      setBatchNo(request.product?.batchNo || '');
+      setMfgDate(request.product?.mfgDate ? request.product.mfgDate.slice(0, 10) : '');
+      setExpDate(request.product?.expDate ? request.product.expDate.slice(0, 10) : '');
       setNotes('Direct restock delivery fulfilled');
     }
   }, [request, isOpen]);
@@ -58,6 +64,9 @@ export const DirectRestockModal: React.FC<DirectRestockModalProps> = ({
       const res = await api.post(`/restock-requests/${request._id}/fulfill`, {
         receivedQty,
         unitCost: unitCost > 0 ? unitCost : undefined,
+        batchNo: batchNo.trim() || undefined,
+        mfgDate: mfgDate || undefined,
+        expDate: expDate || undefined,
         notes: notes.trim() || undefined,
       });
 
@@ -160,6 +169,44 @@ export const DirectRestockModal: React.FC<DirectRestockModalProps> = ({
             <p className="text-[11px] text-slate-400">
               Optional: updates wholesale unit cost for profit calculation.
             </p>
+          </div>
+
+          {/* Batch & Expiry Info (Optional) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold uppercase text-slate-700">
+                Batch / Lot #
+              </label>
+              <input
+                type="text"
+                value={batchNo}
+                onChange={(e) => setBatchNo(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="e.g. B-2026-X"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold uppercase text-slate-700">
+                Mfg Date
+              </label>
+              <input
+                type="date"
+                value={mfgDate}
+                onChange={(e) => setMfgDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold uppercase text-slate-700">
+                Exp Date
+              </label>
+              <input
+                type="date"
+                value={expDate}
+                onChange={(e) => setExpDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
           </div>
 
           {/* Notes */}

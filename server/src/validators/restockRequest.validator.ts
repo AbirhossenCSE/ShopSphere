@@ -22,5 +22,8 @@ export const fulfillRestockRequestSchema = z.object({
     .min(0.01, 'Received quantity must be greater than 0'),
   unitCost: z.number().min(0).optional(),
   notes: z.string().trim().optional(),
+  batchNo: z.string().trim().optional(),
+  mfgDate: z.string().trim().optional(),
+  expDate: z.string().trim().optional(),
 });
 

@@ -31,6 +31,9 @@ const receiveItemSchema = z.object({
     .number({ required_error: 'Quantity received is required' })
     .min(0.01, 'Quantity received must be greater than 0'),
   newUnitCost: z.number().min(0).optional(),
+  batchNo: z.string().trim().optional(),
+  mfgDate: z.string().trim().optional(),
+  expDate: z.string().trim().optional(),
 });
 
 export const receivePurchaseOrderSchema = z.object({

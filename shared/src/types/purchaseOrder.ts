@@ -48,6 +48,9 @@ export interface ReceivePurchaseOrderItemInput {
   productId: string;
   qtyReceived: number;
   newUnitCost?: number;
+  batchNo?: string;
+  mfgDate?: string;
+  expDate?: string;
 }
 
 export interface ReceivePurchaseOrderInput {
