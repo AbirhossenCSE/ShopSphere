@@ -65,10 +65,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isReportsActive = location.pathname.startsWith('/reports');
   const [isReportsMenuOpen, setIsReportsMenuOpen] = useState<boolean>(false);
 
+  // Accordion state for Staff Management sub-menu
+  const isStaffActive = location.pathname.startsWith('/staff');
+  const [isStaffMenuOpen, setIsStaffMenuOpen] = useState<boolean>(isStaffActive);
+
   const currentTab = searchParams.get('tab') || 'catalog';
   const currentCategory = searchParams.get('category') || '';
   const currentPoTab = searchParams.get('tab') || 'orders';
   const currentReportTab = searchParams.get('tab') || 'profits';
+  const currentStaffTab = searchParams.get('tab') || 'accounts';
+
+  useEffect(() => {
+    if (isStaffActive) {
+      setIsStaffMenuOpen(true);
+    }
+  }, [isStaffActive]);
 
   // Load categories, low stock, suppliers and PO counts for sub-menus
   useEffect(() => {
@@ -539,20 +550,65 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </Link>
             )}
 
-            {/* 4. Staff Management (Owner only) */}
+            {/* 5. Staff Management (COLLAPSIBLE MAIN MENU - Owner only) */}
             {isOwner && (
-              <Link
-                to="/staff"
-                onClick={onClose}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                  isActive('/staff')
-                    ? 'bg-emerald-50 text-emerald-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Users className="w-4 h-4 text-slate-400" />
-                <span>Staff Management</span>
-              </Link>
+              <div className="space-y-1">
+                {/* Main Menu Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsStaffMenuOpen(!isStaffMenuOpen)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                    isStaffActive
+                      ? 'bg-slate-100 text-slate-900 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Users className="w-4 h-4 text-emerald-600" />
+                    <span>Staff Management</span>
+                  </div>
+                  <div>
+                    {isStaffMenuOpen ? (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
+
+                {/* Sub-menu Items (Expands when clicked) */}
+                {isStaffMenuOpen && (
+                  <div className="pl-6 pr-2 py-1 space-y-1 border-l-2 border-slate-100 ml-4 animate-in fade-in slide-in-from-top-1 duration-150">
+                    {/* Sub 1: Account Manage */}
+                    <Link
+                      to="/staff?tab=accounts"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isStaffActive && currentStaffTab === 'accounts'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Account Manage</span>
+                    </Link>
+
+                    {/* Sub 2: Performance */}
+                    <Link
+                      to="/staff?tab=performance"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isStaffActive && currentStaffTab === 'performance'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Performance</span>
+                    </Link>
+                  </div>
+                )}
+              </div>
             )}
 
             {/* 5. User Profile & Account Settings */}

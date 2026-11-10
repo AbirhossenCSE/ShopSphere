@@ -1,5 +1,16 @@
 export type UserRole = 'owner' | 'salesman';
 
+export interface SalesmanPerformanceDto {
+  totalSalesAmount: number;
+  customersHandled: number;
+  todaySalesAmount: number;
+  todayCustomersHandled: number;
+  periodSalesAmount?: number;
+  periodCustomersHandled?: number;
+  avgBillAmount: number;
+  lastActiveAt?: string;
+}
+
 export interface UserDto {
   _id: string;
   name: string;
@@ -7,6 +18,7 @@ export interface UserDto {
   email: string; // Used as login username/email
   role: UserRole;
   isActive: boolean;
+  performance?: SalesmanPerformanceDto;
   createdAt: string;
   updatedAt?: string;
 }
