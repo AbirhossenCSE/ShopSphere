@@ -13,10 +13,12 @@ function getDateRange(startDate?: string, endDate?: string) {
   if (startDate || endDate) {
     filter.createdAt = {};
     if (startDate) {
-      filter.createdAt.$gte = new Date(startDate);
+      const start = new Date(startDate.includes('T') ? startDate : `${startDate}T00:00:00`);
+      start.setHours(0, 0, 0, 0);
+      filter.createdAt.$gte = start;
     }
     if (endDate) {
-      const end = new Date(endDate);
+      const end = new Date(endDate.includes('T') ? endDate : `${endDate}T23:59:59.999`);
       end.setHours(23, 59, 59, 999);
       filter.createdAt.$lte = end;
     }

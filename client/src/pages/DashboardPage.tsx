@@ -9,14 +9,13 @@ import {
   BestSellerItem,
   SlowMovingItem,
   AuditLogDto,
-  AuditAction,
+  SaleDto,
 } from '@shopsphere/shared';
+import { PrintReceiptModal } from '../components/PrintReceiptModal';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  BarChart,
-  Bar,
   PieChart,
   Pie,
   Cell,
@@ -32,22 +31,22 @@ import {
   ShoppingCart,
   Boxes,
   AlertTriangle,
-  PackageX,
   CreditCard,
-  History,
   ShieldCheck,
   RefreshCw,
   Calendar,
   ArrowUpRight,
-  ArrowDownRight,
   Clock,
-  Sparkles,
   Award,
-  AlertCircle,
-  FileText,
-  UserCheck,
-  Eye,
-  SlidersHorizontal,
+  Printer,
+  Receipt,
+  Truck,
+  BarChart3,
+  ChevronRight,
+  Plus,
+  Store,
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
@@ -67,19 +66,51 @@ export const DashboardPage: React.FC = () => {
   const [slowMoving, setSlowMoving] = useState<SlowMovingItem[]>([]);
   const [loadingProductsReport, setLoadingProductsReport] = useState<boolean>(true);
 
+  // Recent Sales & Reprint State
+  const [recentSales, setRecentSales] = useState<SaleDto[]>([]);
+  const [loadingRecentSales, setLoadingRecentSales] = useState<boolean>(false);
+  const [selectedReceiptSale, setSelectedReceiptSale] = useState<SaleDto | null>(null);
+
+  // Salesman Activity State (for !isOwner)
+  const [salesmanTodaySales, setSalesmanTodaySales] = useState<SaleDto[]>([]);
+  const [loadingSalesmanStats, setLoadingSalesmanStats] = useState<boolean>(false);
+
   // Audit Logs States
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
   const [auditTotal, setAuditTotal] = useState<number>(0);
   const [auditFilterAction, setAuditFilterAction] = useState<string>('all');
   const [loadingAudit, setLoadingAudit] = useState<boolean>(false);
 
-  // Active Tab for Bottom Section: 'trends' | 'bestsellers' | 'slowmoving' | 'audit'
-  const [activeTab, setActiveTab] = useState<'trends' | 'bestsellers' | 'slowmoving' | 'audit'>('trends');
+  // Active Tab for Bottom Section: 'trends' | 'bestsellers' | 'slowmoving' | 'receipts' | 'audit'
+  const [activeTab, setActiveTab] = useState<'trends' | 'bestsellers' | 'slowmoving' | 'receipts' | 'audit'>('trends');
 
-  // Date Range filter for Profit/Loss: '7days' | '30days' | 'all'
-  const [dateFilter, setDateFilter] = useState<'7days' | '30days' | 'all'>('30days');
+  // Date Range filter for Analytics: 'today' | '7days' | '30days' | 'all'
+  const [dateFilter, setDateFilter] = useState<'today' | '7days' | '30days' | 'all'>('30days');
 
-  // Fetch Dashboard Summary
+  // Helper to build date parameters based on current dateFilter
+  const getDateParams = () => {
+    const params: any = {};
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+
+    if (dateFilter === 'today') {
+      params.startDate = todayStr;
+      params.endDate = todayStr;
+    } else if (dateFilter === '7days') {
+      const start = new Date();
+      start.setDate(now.getDate() - 7);
+      params.startDate = start.toISOString().split('T')[0];
+      params.endDate = todayStr;
+    } else if (dateFilter === '30days') {
+      const start = new Date();
+      start.setDate(now.getDate() - 30);
+      params.startDate = start.toISOString().split('T')[0];
+      params.endDate = todayStr;
+    }
+    return params;
+  };
+
+  // Fetch Dashboard Summary (Always live today metrics & current inventory)
   const fetchDashboardSummary = async () => {
     try {
       setLoadingDashboard(true);
@@ -92,23 +123,11 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  // Fetch Profit & Loss Report
+  // Fetch Profit & Loss Report with date filtering
   const fetchProfitReport = async () => {
     try {
       setLoadingProfit(true);
-      const params: any = {};
-      const now = new Date();
-
-      if (dateFilter === '7days') {
-        const start = new Date();
-        start.setDate(now.getDate() - 7);
-        params.startDate = start.toISOString().split('T')[0];
-      } else if (dateFilter === '30days') {
-        const start = new Date();
-        start.setDate(now.getDate() - 30);
-        params.startDate = start.toISOString().split('T')[0];
-      }
-
+      const params = getDateParams();
       const res = await api.get('/reports/profit-loss', { params });
       setProfitSummary(res.data.data.summary);
       setTimeline(res.data.data.timeline || []);
@@ -119,12 +138,13 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  // Fetch Best Sellers & Slow Moving
+  // Fetch Best Sellers & Slow Moving with active date filter
   const fetchProductsAnalytics = async () => {
     try {
       setLoadingProductsReport(true);
+      const dateParams = getDateParams();
       const [bestRes, slowRes] = await Promise.all([
-        api.get('/reports/best-sellers', { params: { limit: 10 } }),
+        api.get('/reports/best-sellers', { params: { ...dateParams, limit: 10 } }),
         api.get('/reports/slow-moving', { params: { days: 30, limit: 10 } }),
       ]);
       setBestSellers(bestRes.data.data || []);
@@ -133,6 +153,39 @@ export const DashboardPage: React.FC = () => {
       console.error('Failed to load products analytics', err);
     } finally {
       setLoadingProductsReport(false);
+    }
+  };
+
+  // Fetch Recent Sales for Quick Invoicing review
+  const fetchRecentSales = async () => {
+    try {
+      setLoadingRecentSales(true);
+      const res = await api.get('/sales', { params: { limit: 15, status: 'completed' } });
+      setRecentSales(res.data.data.items || []);
+    } catch (err) {
+      console.error('Failed to load recent sales', err);
+    } finally {
+      setLoadingRecentSales(false);
+    }
+  };
+
+  // Fetch Salesman's today sales (if staff user)
+  const fetchSalesmanData = async () => {
+    try {
+      setLoadingSalesmanStats(true);
+      const todayStr = new Date().toISOString().split('T')[0];
+      const res = await api.get('/sales', {
+        params: {
+          startDate: todayStr,
+          endDate: todayStr,
+          limit: 10,
+        },
+      });
+      setSalesmanTodaySales(res.data.data.items || []);
+    } catch (err) {
+      console.error('Failed to load salesman data', err);
+    } finally {
+      setLoadingSalesmanStats(false);
     }
   };
 
@@ -160,7 +213,10 @@ export const DashboardPage: React.FC = () => {
       fetchDashboardSummary();
       fetchProfitReport();
       fetchProductsAnalytics();
+      fetchRecentSales();
       fetchAuditLogs();
+    } else {
+      fetchSalesmanData();
     }
   }, [isOwner, dateFilter]);
 
@@ -185,23 +241,54 @@ export const DashboardPage: React.FC = () => {
 
   // Refresh all dashboard metrics
   const handleRefresh = () => {
-    fetchDashboardSummary();
-    fetchProfitReport();
-    fetchProductsAnalytics();
-    if (activeTab === 'audit') fetchAuditLogs();
+    if (isOwner) {
+      fetchDashboardSummary();
+      fetchProfitReport();
+      fetchProductsAnalytics();
+      fetchRecentSales();
+      if (activeTab === 'audit') fetchAuditLogs();
+    } else {
+      fetchSalesmanData();
+    }
   };
 
+  // Salesman stats aggregation
+  const salesmanStats = useMemo(() => {
+    const totalCollected = salesmanTodaySales.reduce((acc, s) => acc + s.total, 0);
+    const billsCount = salesmanTodaySales.length;
+    const cashTotal = salesmanTodaySales
+      .filter((s) => s.paymentMethod === 'cash')
+      .reduce((acc, s) => acc + s.total, 0);
+    const digitalTotal = salesmanTodaySales
+      .filter((s) => s.paymentMethod !== 'cash')
+      .reduce((acc, s) => acc + s.total, 0);
+
+    return {
+      totalCollected,
+      billsCount,
+      cashTotal,
+      digitalTotal,
+    };
+  }, [salesmanTodaySales]);
+
   // ===========================================================================
-  // SALESMAN OVERVIEW VIEW (If authenticated user is Salesman)
+  // SALESMAN OVERVIEW VIEW (If authenticated user is Salesman / Cashier)
   // ===========================================================================
   if (!isOwner) {
     return (
-      <div className="p-4 sm:p-8 max-w-5xl mx-auto space-y-6">
-        <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto space-y-6">
+        {/* Sales Staff Welcome Banner */}
+        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 text-center md:text-left">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-              Sales Staff Portal
-            </span>
+            <div className="flex items-center justify-center md:justify-start gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                Sales Staff Counter Portal
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Register Active
+              </span>
+            </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               Welcome back, {user?.name}!
             </h1>
@@ -213,20 +300,165 @@ export const DashboardPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
             <Link
               to="/pos"
-              className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-2xl shadow-lg shadow-emerald-600/20 text-sm transition-all"
+              className="flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg shadow-emerald-600/25 text-sm transition-all"
             >
-              <ShoppingCart className="w-4 h-4" />
-              <span>Launch POS Billing</span>
+              <ShoppingCart className="w-5 h-5" />
+              <span>Launch POS Billing [F9]</span>
             </Link>
             <Link
               to="/products"
-              className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 px-5 rounded-2xl text-sm transition-all"
+              className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3.5 px-5 rounded-2xl text-sm transition-all"
             >
               <Boxes className="w-4 h-4 text-slate-600" />
-              <span>Browse Stock</span>
+              <span>Browse Catalog</span>
             </Link>
           </div>
         </div>
+
+        {/* Salesman Today's Live Counter KPIs */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+              My Today's Sales Collection
+            </span>
+            <h3 className="text-2xl font-black text-emerald-700 mt-1">
+              ৳{salesmanStats.totalCollected.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Processed through your register today
+            </p>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider block">
+              My Completed Bills
+            </span>
+            <h3 className="text-2xl font-black text-indigo-700 mt-1">
+              {salesmanStats.billsCount} Bills
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Total customers served today
+            </p>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+              Payment Breakdown
+            </span>
+            <div className="text-sm font-black text-slate-800 mt-1 flex items-center gap-3">
+              <span className="text-emerald-700">Cash: ৳{salesmanStats.cashTotal.toFixed(0)}</span>
+              <span className="text-slate-300">•</span>
+              <span className="text-indigo-600">Digital: ৳{salesmanStats.digitalTotal.toFixed(0)}</span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              bKash, Nagad & Card receipts included
+            </p>
+          </div>
+        </div>
+
+        {/* Keyboard Shortcuts Quick Reference */}
+        <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-emerald-400 font-bold">
+              ⌨️
+            </div>
+            <div>
+              <h4 className="font-bold text-sm text-white">POS Keyboard Shortcuts Cheat Sheet</h4>
+              <p className="text-xs text-slate-400">Master these shortcuts to serve customers 3x faster</p>
+            </div>
+          </div>
+          <div className="flex items-center flex-wrap gap-2 text-xs font-mono font-bold">
+            <span className="px-2.5 py-1 bg-slate-800 rounded-lg text-emerald-400 border border-slate-700">[F9] Complete Bill</span>
+            <span className="px-2.5 py-1 bg-slate-800 rounded-lg text-blue-400 border border-slate-700">[Enter] Scan Barcode</span>
+            <span className="px-2.5 py-1 bg-slate-800 rounded-lg text-amber-400 border border-slate-700">[F2] Search Products</span>
+          </div>
+        </div>
+
+        {/* Recent Bills Issued by this Salesman */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div className="flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-emerald-600" />
+              <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">
+                My Recent Completed Bills ({salesmanTodaySales.length})
+              </h4>
+            </div>
+            <Link
+              to="/pos"
+              className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+            >
+              <span>Go to Billing</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th className="py-3 px-4">Invoice #</th>
+                  <th className="py-3 px-4">Customer Phone</th>
+                  <th className="py-3 px-4">Items</th>
+                  <th className="py-3 px-4">Payment</th>
+                  <th className="py-3 px-4 text-right">Total Amount</th>
+                  <th className="py-3 px-4">Time</th>
+                  <th className="py-3 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {loadingSalesmanStats ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-400">Loading today's bills...</td>
+                  </tr>
+                ) : salesmanTodaySales.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
+                      No sales recorded by you today yet. Ready for your first customer!
+                    </td>
+                  </tr>
+                ) : (
+                  salesmanTodaySales.map((s) => (
+                    <tr key={s._id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900">{s.invoiceNo}</td>
+                      <td className="py-3 px-4 font-mono text-slate-600">{s.customerPhone || '—'}</td>
+                      <td className="py-3 px-4 font-medium">{s.items?.length || 0} items</td>
+                      <td className="py-3 px-4">
+                        <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          {s.paymentMethod}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right font-black text-slate-900">
+                        ৳{s.total.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-500 text-[11px]">
+                        {new Date(s.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedReceiptSale(s)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-all"
+                        >
+                          <Printer className="w-3 h-3" />
+                          <span>Reprint</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Reprint Modal */}
+        {selectedReceiptSale && (
+          <PrintReceiptModal
+            sale={selectedReceiptSale}
+            onClose={() => setSelectedReceiptSale(null)}
+            onNewSale={() => setSelectedReceiptSale(null)}
+          />
+        )}
       </div>
     );
   }
@@ -234,14 +466,33 @@ export const DashboardPage: React.FC = () => {
   // ===========================================================================
   // OWNER EXECUTIVE ANALYTICS DASHBOARD
   // ===========================================================================
+  const dateFilterLabel =
+    dateFilter === 'today'
+      ? 'Today'
+      : dateFilter === '7days'
+      ? 'Last 7 Days'
+      : dateFilter === '30days'
+      ? 'Last 30 Days'
+      : 'All Time';
+
+  const revenueDisplay =
+    dateFilter === 'today'
+      ? dashboard?.todaySalesTotal ?? profitSummary?.totalRevenue ?? 0
+      : profitSummary?.totalRevenue ?? 0;
+
+  const profitDisplay =
+    dateFilter === 'today'
+      ? dashboard?.todayProfitTotal ?? profitSummary?.grossProfit ?? 0
+      : profitSummary?.grossProfit ?? 0;
+
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Dashboard Top Header & Controls */}
+      {/* 1. TOP HEADER & DATE RANGE FILTER CONTROLS */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-xs">
-              <TrendingUp className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-xs">
+              <TrendingUp className="w-6 h-6" />
             </div>
             <div>
               <h1 className="text-2xl font-black text-slate-900 tracking-tight">
@@ -254,104 +505,167 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {/* Date Filter for Analytics */}
-          <div className="flex items-center bg-white border border-slate-200 p-1 rounded-xl text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setDateFilter('7days')}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${
-                dateFilter === '7days' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Last 7 Days
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateFilter('30days')}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${
-                dateFilter === '30days' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Last 30 Days
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateFilter('all')}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${
-                dateFilter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              All Time
-            </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Date Filter Pills */}
+          <div className="flex items-center bg-white border border-slate-200 p-1 rounded-2xl shadow-xs text-xs font-bold">
+            {(['today', '7days', '30days', 'all'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setDateFilter(preset)}
+                className={`px-3 py-1.5 rounded-xl transition-all ${
+                  dateFilter === preset
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                {preset === 'today' && 'Today'}
+                {preset === '7days' && 'Last 7 Days'}
+                {preset === '30days' && 'Last 30 Days'}
+                {preset === 'all' && 'All Time'}
+              </button>
+            ))}
           </div>
 
           <button
             type="button"
             onClick={handleRefresh}
             className="p-2.5 text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-xs transition-colors"
-            title="Refresh Analytics"
+            title="Refresh All Analytics"
           >
-            <RefreshCw className={`w-4 h-4 ${loadingDashboard ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loadingDashboard ? 'animate-spin text-emerald-600' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* 4 CORE KPI METRIC CARDS                                                   */}
-      {/* ========================================================================= */}
+      {/* 2. MISSION CONTROL QUICK NAVIGATION SHORTCUTS */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Link
+          to="/pos"
+          className="flex items-center gap-3 p-3.5 bg-white hover:bg-emerald-50/40 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs transition-all group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-all">
+            <ShoppingCart className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="font-extrabold text-xs text-slate-800 block group-hover:text-emerald-950">
+              POS Counter Bill
+            </span>
+            <span className="text-[10px] text-slate-400 font-medium">Quick [F9] Launch</span>
+          </div>
+        </Link>
+
+        <Link
+          to="/products"
+          className="flex items-center gap-3 p-3.5 bg-white hover:bg-blue-50/40 rounded-2xl border border-slate-200 hover:border-blue-300 shadow-xs transition-all group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-all">
+            <Boxes className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="font-extrabold text-xs text-slate-800 block group-hover:text-blue-950">
+              Product Inventory
+            </span>
+            <span className="text-[10px] text-slate-400 font-medium">Stock & Pricing</span>
+          </div>
+        </Link>
+
+        <Link
+          to="/purchase-orders"
+          className="flex items-center gap-3 p-3.5 bg-white hover:bg-indigo-50/40 rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-xs transition-all group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-all">
+            <Truck className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="font-extrabold text-xs text-slate-800 block group-hover:text-indigo-950">
+              Purchase Orders
+            </span>
+            <span className="text-[10px] text-slate-400 font-medium">Vendors & Restock</span>
+          </div>
+        </Link>
+
+        <Link
+          to="/reports"
+          className="flex items-center gap-3 p-3.5 bg-white hover:bg-purple-50/40 rounded-2xl border border-slate-200 hover:border-purple-300 shadow-xs transition-all group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition-all">
+            <BarChart3 className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="font-extrabold text-xs text-slate-800 block group-hover:text-purple-950">
+              Business Reports
+            </span>
+            <span className="text-[10px] text-slate-400 font-medium">Profits & Audit</span>
+          </div>
+        </Link>
+      </div>
+
+      {/* 3. 4 CORE EXECUTIVE KPI METRIC CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Today's Revenue */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        {/* Card 1: Revenue */}
+        <Link
+          to="/reports?tab=profits"
+          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between group"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Today's Revenue
+              {dateFilter === 'today' ? "Today's Revenue" : `${dateFilterLabel} Revenue`}
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2">
+          <div className="mt-3">
             <h3 className="text-2xl font-black text-slate-900">
-              ৳{(dashboard?.todaySalesTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              ৳{revenueDisplay.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-1">
-              Completed <strong className="text-slate-800">{dashboard?.todayBillsCount || 0}</strong> counter bills
+              {dateFilter === 'today'
+                ? `Completed ${dashboard?.todayBillsCount || 0} counter bills today`
+                : `Total ${profitSummary?.totalBillsCount || 0} bills • Today: ৳${(dashboard?.todaySalesTotal || 0).toLocaleString()}`}
             </p>
           </div>
-        </div>
+        </Link>
 
-        {/* Card 2: Today's Net Profit */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        {/* Card 2: Net Gross Profit */}
+        <Link
+          to="/reports?tab=profits"
+          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-300 transition-all flex flex-col justify-between group"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
-              Today's Net Profit
+              {dateFilter === 'today' ? "Today's Net Profit" : `${dateFilterLabel} Profit`}
             </span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
               <TrendingUp className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2">
+          <div className="mt-3">
             <h3 className="text-2xl font-black text-indigo-700">
-              ৳{(dashboard?.todayProfitTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              ৳{profitDisplay.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-1">
-              Real-time margin snapshot after cost
+              Margin: <strong className="text-emerald-700">{profitSummary?.profitMarginPercent || 0}%</strong>
+              {dateFilter !== 'today' && ` • Today: ৳${(dashboard?.todayProfitTotal || 0).toLocaleString()}`}
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Card 3: Inventory Valuation */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <Link
+          to="/products"
+          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between group"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-              Inventory Value
+              Inventory Valuation
             </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors">
               <Boxes className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2">
+          <div className="mt-3">
             <h3 className="text-2xl font-black text-slate-900">
               ৳{(dashboard?.totalInventoryRetailValue || 0).toLocaleString('en-US', { minimumFractionDigits: 0 })}
             </h3>
@@ -359,19 +673,22 @@ export const DashboardPage: React.FC = () => {
               Wholesale Cost: ৳{(dashboard?.totalInventoryCostValue || 0).toLocaleString('en-US', { minimumFractionDigits: 0 })}
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Card 4: Inventory Health Alerts */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <Link
+          to="/products?tab=low-stock"
+          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-amber-300 transition-all flex flex-col justify-between group"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">
               Stock Alerts
             </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition-colors">
               <AlertTriangle className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2">
+          <div className="mt-3">
             <div className="flex items-baseline gap-2">
               <h3 className="text-2xl font-black text-slate-900">
                 {(dashboard?.lowStockCount || 0) + (dashboard?.outOfStockCount || 0)}
@@ -384,12 +701,10 @@ export const DashboardPage: React.FC = () => {
               <span className="text-rose-600 font-bold">{dashboard?.outOfStockCount || 0} Stock Out</span>
             </div>
           </div>
-        </div>
+        </Link>
       </div>
 
-      {/* ========================================================================= */}
-      {/* CHARTS ROW: REVENUE VS PROFIT AREA CHART & PAYMENT METHOD PIE CHART       */}
-      {/* ========================================================================= */}
+      {/* 4. CHARTS ROW: REVENUE VS PROFIT AREA CHART & PAYMENT METHOD PIE CHART */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Chart: Daily Revenue vs Profit Trend */}
         <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
@@ -399,13 +714,13 @@ export const DashboardPage: React.FC = () => {
                 Revenue & Gross Profit Trend
               </h3>
               <p className="text-xs text-slate-400">
-                Daily sales performance over selected timeframe
+                Sales and profit timeline for {dateFilterLabel.toLowerCase()}
               </p>
             </div>
             {profitSummary && (
               <div className="text-right">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                  Profit Margin
+                  Average Margin
                 </span>
                 <span className="text-sm font-black text-emerald-700">
                   {profitSummary.profitMarginPercent}%
@@ -414,7 +729,7 @@ export const DashboardPage: React.FC = () => {
             )}
           </div>
 
-          <div className="h-64 sm:h-72 w-full">
+          <div className="h-64 sm:h-72 min-h-[260px] w-full">
             {loadingProfit ? (
               <div className="h-full flex items-center justify-center text-xs text-slate-400">
                 Loading sales trend...
@@ -443,6 +758,16 @@ export const DashboardPage: React.FC = () => {
                     tickLine={false}
                     axisLine={false}
                     tick={{ fontSize: 11, fill: '#94A3B8' }}
+                    tickFormatter={(val) => {
+                      if (!val || typeof val !== 'string') return '';
+                      const parts = val.split('-');
+                      if (parts.length === 3) {
+                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                        const m = parseInt(parts[1], 10) - 1;
+                        return `${parseInt(parts[2], 10)} ${monthNames[m] || ''}`;
+                      }
+                      return val;
+                    }}
                   />
                   <YAxis
                     tickLine={false}
@@ -451,10 +776,24 @@ export const DashboardPage: React.FC = () => {
                     tickFormatter={(val) => `৳${val}`}
                   />
                   <Tooltip
-                    formatter={(value: any, name: any) => [
-                      `৳${Number(value).toFixed(2)}`,
-                      name === 'revenue' ? 'Revenue' : 'Net Profit',
-                    ]}
+                    labelFormatter={(label) => {
+                      if (!label || typeof label !== 'string') return label;
+                      const parts = label.split('-');
+                      if (parts.length === 3) {
+                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                        const m = parseInt(parts[1], 10) - 1;
+                        return `${parseInt(parts[2], 10)} ${monthNames[m] || ''} ${parts[0]}`;
+                      }
+                      return label;
+                    }}
+                    formatter={(value: any, name: any, item: any) => {
+                      const isRevenue =
+                        String(name).toLowerCase() === 'revenue' || item?.dataKey === 'revenue';
+                      return [
+                        `৳${Number(value).toFixed(2)}`,
+                        isRevenue ? 'Revenue' : 'Net Profit',
+                      ];
+                    }}
                     contentStyle={{
                       backgroundColor: '#FFFFFF',
                       borderRadius: '12px',
@@ -493,7 +832,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Secondary Chart: Payment Methods Breakdown */}
+        {/* Secondary Chart: Today's Payment Methods Breakdown */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div>
             <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
@@ -504,7 +843,7 @@ export const DashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="h-56 sm:h-64 w-full flex items-center justify-center">
+          <div className="h-56 sm:h-64 min-h-[220px] w-full flex items-center justify-center">
             {paymentChartData.length === 0 ? (
               <div className="text-center text-xs text-slate-400">
                 <CreditCard className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -546,15 +885,13 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Total Bills Today:</span>
+            <span>Total Bills Completed Today:</span>
             <strong className="text-slate-800">{dashboard?.todayBillsCount || 0}</strong>
           </div>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* BOTTOM SECTION: TABS SWITCHER (BEST SELLERS, SLOW MOVING, AUDIT LOGS)     */}
-      {/* ========================================================================= */}
+      {/* 5. BOTTOM SECTION: TABS SWITCHER (BEST SELLERS, SLOW MOVING, RECENT RECEIPTS, AUDIT) */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
         {/* Navigation Tabs Header */}
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
@@ -595,7 +932,20 @@ export const DashboardPage: React.FC = () => {
               }`}
             >
               <Clock className="w-3.5 h-3.5 text-blue-500" />
-              <span>Slow-Moving Products ({slowMoving.length})</span>
+              <span>Slow-Moving Stock ({slowMoving.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('receipts')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                activeTab === 'receipts'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Recent Sales Receipts ({recentSales.length})</span>
             </button>
 
             <button
@@ -736,7 +1086,7 @@ export const DashboardPage: React.FC = () => {
                   {bestSellers.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="p-8 text-center text-slate-400">
-                        No sales recorded yet
+                        No sales recorded for this timeframe
                       </td>
                     </tr>
                   ) : (
@@ -832,7 +1182,92 @@ export const DashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 4: SYSTEM AUDIT LOGS */}
+          {/* TAB 4: RECENT COUNTER SALES RECEIPTS */}
+          {activeTab === 'receipts' && (
+            <div className="border border-slate-200 rounded-2xl overflow-hidden animate-in fade-in duration-150">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase font-extrabold text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3">Invoice #</th>
+                    <th className="px-5 py-3">Customer Phone</th>
+                    <th className="px-5 py-3">Items Count</th>
+                    <th className="px-5 py-3">Payment Method</th>
+                    <th className="px-5 py-3 text-right">Total Amount (৳)</th>
+                    <th className="px-5 py-3">Salesman</th>
+                    <th className="px-5 py-3">Date & Time</th>
+                    <th className="px-5 py-3 text-center">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {loadingRecentSales ? (
+                    <tr>
+                      <td colSpan={8} className="p-8 text-center text-slate-400">
+                        Loading recent counter receipts...
+                      </td>
+                    </tr>
+                  ) : recentSales.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-8 text-center text-slate-400">
+                        No completed counter sales found
+                      </td>
+                    </tr>
+                  ) : (
+                    recentSales.map((sale) => {
+                      const cashierName =
+                        typeof sale.salesman === 'object' && sale.salesman !== null
+                          ? (sale.salesman as any).name
+                          : 'Staff';
+
+                      return (
+                        <tr key={sale._id} className="hover:bg-slate-50/60">
+                          <td className="px-5 py-3 font-mono font-bold text-slate-900">
+                            {sale.invoiceNo}
+                          </td>
+                          <td className="px-5 py-3 font-mono text-slate-600">
+                            {sale.customerPhone || '—'}
+                          </td>
+                          <td className="px-5 py-3 font-medium">
+                            {sale.items?.length || 0} items
+                          </td>
+                          <td className="px-5 py-3">
+                            <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                              {sale.paymentMethod}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right font-black text-slate-900">
+                            ৳{sale.total.toFixed(2)}
+                          </td>
+                          <td className="px-5 py-3 font-medium text-slate-700">
+                            {cashierName}
+                          </td>
+                          <td className="px-5 py-3 text-slate-500 text-[11px]">
+                            {new Date(sale.createdAt).toLocaleString([], {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </td>
+                          <td className="px-5 py-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedReceiptSale(sale)}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-all"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>Reprint</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* TAB 5: SYSTEM AUDIT LOGS */}
           {activeTab === 'audit' && (
             <div className="border border-slate-200 rounded-2xl overflow-hidden animate-in fade-in duration-150">
               <table className="w-full text-left text-xs text-slate-600">
@@ -909,9 +1344,17 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Reprint Receipt Modal */}
+      {selectedReceiptSale && (
+        <PrintReceiptModal
+          sale={selectedReceiptSale}
+          onClose={() => setSelectedReceiptSale(null)}
+          onNewSale={() => setSelectedReceiptSale(null)}
+        />
+      )}
     </div>
   );
 };
 
 export default DashboardPage;
-
