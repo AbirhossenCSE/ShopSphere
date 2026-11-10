@@ -97,6 +97,36 @@ export interface ProductProfitsReportData {
 }
 
 // 6. Stock In & Purchases Report
+export interface ProductStockAdditionSummary {
+  productId: string;
+  productName: string;
+  sku: string;
+  unit: string;
+  categoryName?: string;
+  totalQtyAdded: number;
+  restockQty: number;
+  newProductInitialQty: number;
+  manualAdjustmentQty: number;
+  unitCost: number;
+  totalCostAdded: number;
+  currentStock: number;
+  lastAddedDate?: string;
+}
+
+export interface ManualStockAdditionItem {
+  _id: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  unit: string;
+  qtyAdded: number;
+  unitCost: number;
+  totalCost: number;
+  reason?: string;
+  date: string;
+  user?: string;
+}
+
 export interface StockAdditionItem {
   _id: string;
   productId: string;
@@ -106,7 +136,7 @@ export interface StockAdditionItem {
   qtyAdded: number;
   unitCost: number;
   totalCost: number;
-  type: 'purchase_order' | 'direct_restock' | 'new_product_initial';
+  type: 'purchase_order' | 'direct_restock' | 'new_product_initial' | 'manual_adjustment';
   refId?: string;
   supplierName?: string;
   date: string;
@@ -132,10 +162,16 @@ export interface StockAdditionsReportData {
     totalRestockUnits: number;
     newProductsInitialCost: number;
     newProductsCount: number;
+    manualAdjustmentCost: number;
+    manualAdjustmentUnits: number;
     grandTotalProcurementCost: number;
+    totalUnitsAdded: number;
+    uniqueProductsCount: number;
   };
+  productSummaries: ProductStockAdditionSummary[];
   restockItems: StockAdditionItem[];
   newProducts: NewProductProcurementItem[];
+  manualAdjustments: ManualStockAdditionItem[];
 }
 
 // 7. Damages & Losses Report

@@ -590,6 +590,59 @@ export async function getStockAdditionsReport(
     const { startDate, endDate } = req.query;
     const dateFilter = getDateRange(startDate as string, endDate as string);
 
+    // Product Map to aggregate: "kon product kototuku add kora holo"
+    const productMap = new Map<
+      string,
+      {
+        productId: string;
+        productName: string;
+        sku: string;
+        unit: string;
+        categoryName: string;
+        totalQtyAdded: number;
+        restockQty: number;
+        newProductInitialQty: number;
+        manualAdjustmentQty: number;
+        unitCost: number;
+        totalCostAdded: number;
+        currentStock: number;
+        lastAddedDate?: string;
+      }
+    >();
+
+    const getOrInitProduct = (
+      prod: any,
+      fallbackId: string,
+      fallbackName: string,
+      fallbackUnit: string = 'pcs'
+    ) => {
+      const pId = prod?._id ? prod._id.toString() : fallbackId;
+      let p = productMap.get(pId);
+      if (!p) {
+        const catName =
+          prod?.category && typeof prod.category === 'object'
+            ? (prod.category as any).name
+            : 'General';
+        p = {
+          productId: pId,
+          productName: prod?.name || fallbackName,
+          sku: prod?.sku || '',
+          unit: prod?.unit || fallbackUnit,
+          categoryName: catName,
+          totalQtyAdded: 0,
+          restockQty: 0,
+          newProductInitialQty: 0,
+          manualAdjustmentQty: 0,
+          unitCost: prod?.purchasePrice || 0,
+          totalCostAdded: 0,
+          currentStock: prod?.stock ?? 0,
+          lastAddedDate: undefined,
+        };
+        productMap.set(pId, p);
+      }
+      return p;
+    };
+
     // 1. Fulfilled Purchase Orders in that date range
     const poFilter: any = {
       status: 'fulfilled',
@@ -601,15 +654,28 @@ export async function getStockAdditionsReport(
     const purchaseOrders = await PurchaseOrder.find(poFilter)
       .populate('supplier', 'name phone')
       .populate('createdBy', 'name')
-      .populate('items.product', 'sku unit')
+      .populate({
+        path: 'items.product',
+        select: 'name sku unit category stock purchasePrice',
+        populate: { path: 'category', select: 'name' },
+      })
       .sort({ receivedAt: -1, createdAt: -1 });
 
     const restockItems: any[] = [];
     let totalRestockCost = 0;
     let totalRestockUnits = 0;
+    const fulfilledPoNumbers: string[] = [];
 
     for (const po of purchaseOrders) {
-      const supplierName = typeof po.supplier === 'object' && po.supplier ? (po.supplier as any).name : 'Vendor';
+      fulfilledPoNumbers.push(po.poNumber);
+      const supplierName =
+        typeof po.supplier === 'object' && po.supplier
+          ? (po.supplier as any).name
+          : 'Vendor';
+      const intakeDate = po.receivedAt
+        ? po.receivedAt.toISOString()
+        : po.updatedAt.toISOString();
+
       for (const it of po.items) {
         if (it.qtyReceived > 0) {
           const itemTotal = Number((it.qtyReceived * it.unitCost).toFixed(2));
@@ -619,6 +685,21 @@ export async function getStockAdditionsReport(
           const prod = it.product as any;
           const sku = prod && typeof prod === 'object' && prod.sku ? prod.sku : '';
           const unit = prod && typeof prod === 'object' && prod.unit ? prod.unit : 'pcs';
+
+          // Track in Product Map
+          const p = getOrInitProduct(
+            prod,
+            prod?._id ? prod._id.toString() : it.product.toString(),
+            it.productName,
+            unit
+          );
+          if (it.unitCost > 0) p.unitCost = it.unitCost;
+          p.restockQty += it.qtyReceived;
+          p.totalQtyAdded += it.qtyReceived;
+          p.totalCostAdded += itemTotal;
+          if (!p.lastAddedDate || new Date(intakeDate) > new Date(p.lastAddedDate)) {
+            p.lastAddedDate = intakeDate;
+          }
 
           restockItems.push({
             _id: `${po._id}_${prod?._id || it.product}`,
@@ -632,14 +713,67 @@ export async function getStockAdditionsReport(
             type: 'purchase_order',
             refId: po.poNumber,
             supplierName,
-            date: po.receivedAt ? po.receivedAt.toISOString() : po.updatedAt.toISOString(),
-            user: typeof po.createdBy === 'object' && po.createdBy ? (po.createdBy as any).name : 'Owner',
+            date: intakeDate,
+            user:
+              typeof po.createdBy === 'object' && po.createdBy
+                ? (po.createdBy as any).name
+                : 'Owner',
           });
         }
       }
     }
 
-    // 2. Newly Registered Products in that date range
+    // 2. Direct Restocks (StockMovements where type is 'purchase' and refId not in fulfilled POs or NEW_PRODUCT)
+    const directRestockFilter: any = {
+      type: 'purchase',
+      refId: { $nin: ['NEW_PRODUCT', ...fulfilledPoNumbers] },
+      qtyChange: { $gt: 0 },
+      ...dateFilter,
+    };
+    const directRestockMovements = await StockMovement.find(directRestockFilter)
+      .populate({
+        path: 'product',
+        select: 'name sku unit category stock purchasePrice',
+        populate: { path: 'category', select: 'name' },
+      })
+      .populate('user', 'name role')
+      .sort({ createdAt: -1 });
+
+    for (const m of directRestockMovements) {
+      const prod = m.product as any;
+      if (!prod) continue;
+      const unitCost = prod.purchasePrice || 0;
+      const totalCost = Number((m.qtyChange * unitCost).toFixed(2));
+      totalRestockCost += totalCost;
+      totalRestockUnits += m.qtyChange;
+
+      const p = getOrInitProduct(prod, prod._id.toString(), prod.name, prod.unit);
+      p.restockQty += m.qtyChange;
+      p.totalQtyAdded += m.qtyChange;
+      p.totalCostAdded += totalCost;
+      const mDate = m.createdAt.toISOString();
+      if (!p.lastAddedDate || new Date(mDate) > new Date(p.lastAddedDate)) {
+        p.lastAddedDate = mDate;
+      }
+
+      restockItems.push({
+        _id: m._id.toString(),
+        productId: prod._id.toString(),
+        productName: prod.name,
+        sku: prod.sku,
+        unit: prod.unit,
+        qtyAdded: m.qtyChange,
+        unitCost,
+        totalCost,
+        type: 'direct_restock',
+        refId: m.refId || 'RESTOCK',
+        supplierName: 'Direct Restock',
+        date: mDate,
+        user: typeof m.user === 'object' && m.user ? (m.user as any).name : 'Staff',
+      });
+    }
+
+    // 3. Newly Registered Products in that date range
     const prodFilter: any = { ...dateFilter };
     const newProductsDocs = await Product.find(prodFilter)
       .populate('category', 'name')
@@ -649,12 +783,28 @@ export async function getStockAdditionsReport(
     const newProducts = newProductsDocs.map((p) => {
       const initialCost = Number((p.stock * p.purchasePrice).toFixed(2));
       newProductsInitialCost += initialCost;
+
+      // Track in Product Map if product had initial stock > 0
+      if (p.stock > 0) {
+        const prodEntry = getOrInitProduct(p, p._id.toString(), p.name, p.unit);
+        prodEntry.newProductInitialQty += p.stock;
+        prodEntry.totalQtyAdded += p.stock;
+        prodEntry.totalCostAdded += initialCost;
+        const pDate = p.createdAt.toISOString();
+        if (!prodEntry.lastAddedDate || new Date(pDate) > new Date(prodEntry.lastAddedDate)) {
+          prodEntry.lastAddedDate = pDate;
+        }
+      }
+
       return {
         _id: p._id.toString(),
         name: p.name,
         sku: p.sku,
         unit: p.unit,
-        categoryName: typeof p.category === 'object' && p.category ? (p.category as any).name : 'General',
+        categoryName:
+          typeof p.category === 'object' && p.category
+            ? (p.category as any).name
+            : 'General',
         initialStock: p.stock,
         purchasePrice: p.purchasePrice,
         sellingPrice: p.sellingPrice,
@@ -663,10 +813,84 @@ export async function getStockAdditionsReport(
       };
     });
 
+    // 4. Manual Stock Adjustments (+ Add Stock) in that date range
+    const manualAdjustmentFilter: any = {
+      type: 'adjustment',
+      qtyChange: { $gt: 0 },
+      ...dateFilter,
+    };
+    const manualMovements = await StockMovement.find(manualAdjustmentFilter)
+      .populate({
+        path: 'product',
+        select: 'name sku unit category stock purchasePrice',
+        populate: { path: 'category', select: 'name' },
+      })
+      .populate('user', 'name role')
+      .sort({ createdAt: -1 });
+
+    let manualAdjustmentCost = 0;
+    let manualAdjustmentUnits = 0;
+    const manualAdjustments: any[] = [];
+
+    for (const m of manualMovements) {
+      const prod = m.product as any;
+      if (!prod) continue;
+      const unitCost = prod.purchasePrice || 0;
+      const totalCost = Number((m.qtyChange * unitCost).toFixed(2));
+      manualAdjustmentCost += totalCost;
+      manualAdjustmentUnits += m.qtyChange;
+
+      const p = getOrInitProduct(prod, prod._id.toString(), prod.name, prod.unit);
+      p.manualAdjustmentQty += m.qtyChange;
+      p.totalQtyAdded += m.qtyChange;
+      p.totalCostAdded += totalCost;
+      const mDate = m.createdAt.toISOString();
+      if (!p.lastAddedDate || new Date(mDate) > new Date(p.lastAddedDate)) {
+        p.lastAddedDate = mDate;
+      }
+
+      manualAdjustments.push({
+        _id: m._id.toString(),
+        productId: prod._id.toString(),
+        productName: prod.name,
+        sku: prod.sku,
+        unit: prod.unit,
+        qtyAdded: m.qtyChange,
+        unitCost,
+        totalCost,
+        reason: m.reason || 'Manual positive stock adjustment',
+        date: mDate,
+        user: typeof m.user === 'object' && m.user ? (m.user as any).name : 'Staff',
+      });
+    }
+
+    // Format & finalize product summaries
+    const productSummaries = Array.from(productMap.values()).map((p) => ({
+      ...p,
+      totalQtyAdded: Number(p.totalQtyAdded.toFixed(3)),
+      restockQty: Number(p.restockQty.toFixed(3)),
+      newProductInitialQty: Number(p.newProductInitialQty.toFixed(3)),
+      manualAdjustmentQty: Number(p.manualAdjustmentQty.toFixed(3)),
+      unitCost: Number(p.unitCost.toFixed(2)),
+      totalCostAdded: Number(p.totalCostAdded.toFixed(2)),
+      currentStock: Number(p.currentStock.toFixed(3)),
+    }));
+
+    // Sort product summaries by totalQtyAdded descending
+    productSummaries.sort((a, b) => b.totalQtyAdded - a.totalQtyAdded);
+
     totalRestockCost = Number(totalRestockCost.toFixed(2));
     totalRestockUnits = Number(totalRestockUnits.toFixed(3));
     newProductsInitialCost = Number(newProductsInitialCost.toFixed(2));
-    const grandTotalProcurementCost = Number((totalRestockCost + newProductsInitialCost).toFixed(2));
+    manualAdjustmentCost = Number(manualAdjustmentCost.toFixed(2));
+    manualAdjustmentUnits = Number(manualAdjustmentUnits.toFixed(3));
+    const grandTotalProcurementCost = Number(
+      (totalRestockCost + newProductsInitialCost + manualAdjustmentCost).toFixed(2)
+    );
+    const totalUnitsAdded = Number(
+      (totalRestockUnits + newProducts.reduce((acc, cur) => acc + cur.initialStock, 0) + manualAdjustmentUnits).toFixed(3)
+    );
+    const uniqueProductsCount = productSummaries.length;
 
     res.status(200).json({
       success: true,
@@ -676,10 +900,16 @@ export async function getStockAdditionsReport(
           totalRestockUnits,
           newProductsInitialCost,
           newProductsCount: newProducts.length,
+          manualAdjustmentCost,
+          manualAdjustmentUnits,
           grandTotalProcurementCost,
+          totalUnitsAdded,
+          uniqueProductsCount,
         },
+        productSummaries,
         restockItems,
         newProducts,
+        manualAdjustments,
       },
     });
   } catch (error) {
