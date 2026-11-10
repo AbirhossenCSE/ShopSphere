@@ -33,7 +33,7 @@ import {
 
 export const StaffManagementPage: React.FC = () => {
   const { toast, confirm } = useToast();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') as 'accounts' | 'performance') || 'accounts';
 
   const [salesmen, setSalesmen] = useState<UserDto[]>([]);
@@ -69,11 +69,6 @@ export const StaffManagementPage: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
-
-  // Tab switch handler
-  const handleTabSwitch = (tab: 'accounts' | 'performance') => {
-    setSearchParams({ tab });
-  };
 
   // Helpers
   const formatCurrency = (amount: number = 0) => {
@@ -323,45 +318,6 @@ export const StaffManagementPage: React.FC = () => {
         >
           <UserPlus className="w-4 h-4" />
           <span>Add New Salesman</span>
-        </button>
-      </div>
-
-      {/* Submenu Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-        <button
-          type="button"
-          onClick={() => handleTabSwitch('accounts')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'accounts'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <UserCheck className="w-4 h-4" />
-          <span>Account Manage</span>
-          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ml-1 ${
-            activeTab === 'accounts' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-          }`}>
-            {totalSalesmenCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabSwitch('performance')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'performance'
-              ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <TrendingUp className="w-4 h-4" />
-          <span>Performance</span>
-          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ml-1 ${
-            activeTab === 'performance' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
-          }`}>
-            {totalCustomersServed} Bills
-          </span>
         </button>
       </div>
 
