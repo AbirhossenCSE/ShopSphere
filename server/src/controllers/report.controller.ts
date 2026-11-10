@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { Sale } from '../models/sale.model';
 import { Product } from '../models/product.model';
+import { PurchaseOrder } from '../models/purchaseOrder.model';
+import { StockMovement } from '../models/stockMovement.model';
+import { ProductReturn } from '../models/productReturn.model';
 
 // Helper to get start and end of a date
 function getDateRange(startDate?: string, endDate?: string) {
@@ -448,4 +451,464 @@ export async function getSlowMovingReport(
     next(error);
   }
 }
+
+// 5. Product-wise Sales, Cost & Gross Profit Breakdown
+export async function getProductProfitsReport(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { startDate, endDate, q, categoryId } = req.query;
+
+    const matchFilter: any = {
+      status: 'completed',
+      ...getDateRange(startDate as string, endDate as string),
+    };
+
+    const profitAgg = await Sale.aggregate([
+      { $match: matchFilter },
+      { $unwind: '$items' },
+      {
+        $group: {
+          _id: '$items.product',
+          name: { $first: '$items.name' },
+          sku: { $first: '$items.sku' },
+          unit: { $first: '$items.unit' },
+          unitsSold: { $sum: '$items.qty' },
+          totalRevenue: { $sum: '$items.subtotal' },
+          totalCost: {
+            $sum: { $multiply: ['$items.qty', '$items.unitCost'] },
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: 'products',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'prodDoc',
+        },
+      },
+      { $unwind: { path: '$prodDoc', preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: 'categories',
+          localField: 'prodDoc.category',
+          foreignField: '_id',
+          as: 'categoryDoc',
+        },
+      },
+      { $unwind: { path: '$categoryDoc', preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          _id: 1,
+          name: 1,
+          sku: 1,
+          unit: 1,
+          categoryName: '$categoryDoc.name',
+          categoryId: '$prodDoc.category',
+          unitsSold: 1,
+          sellingPrice: { $ifNull: ['$prodDoc.sellingPrice', 0] },
+          purchaseCost: { $ifNull: ['$prodDoc.purchasePrice', 0] },
+          totalRevenue: 1,
+          totalCost: 1,
+          grossProfit: { $subtract: ['$totalRevenue', '$totalCost'] },
+        },
+      },
+      { $sort: { grossProfit: -1 } },
+    ]);
+
+    let items = profitAgg.map((it) => {
+      const rev = Number(it.totalRevenue.toFixed(2));
+      const cost = Number(it.totalCost.toFixed(2));
+      const profit = Number((rev - cost).toFixed(2));
+      const margin = rev > 0 ? Number(((profit / rev) * 100).toFixed(2)) : 0;
+      return {
+        productId: it._id ? it._id.toString() : '',
+        name: it.name,
+        sku: it.sku,
+        unit: it.unit,
+        categoryName: it.categoryName || 'Uncategorized',
+        categoryId: it.categoryId ? it.categoryId.toString() : undefined,
+        unitsSold: Number(it.unitsSold.toFixed(3)),
+        sellingPrice: Number(it.sellingPrice.toFixed(2)),
+        purchaseCost: Number(it.purchaseCost.toFixed(2)),
+        totalRevenue: rev,
+        totalCost: cost,
+        grossProfit: profit,
+        profitMarginPercent: margin,
+      };
+    });
+
+    if (categoryId && typeof categoryId === 'string' && categoryId !== 'all') {
+      items = items.filter((it) => it.categoryId === categoryId);
+    }
+
+    if (q && typeof q === 'string' && q.trim()) {
+      const query = q.trim().toLowerCase();
+      items = items.filter(
+        (it) =>
+          it.name.toLowerCase().includes(query) ||
+          it.sku.toLowerCase().includes(query) ||
+          it.categoryName.toLowerCase().includes(query)
+      );
+    }
+
+    const totalRev = Number(items.reduce((s, it) => s + it.totalRevenue, 0).toFixed(2));
+    const totalCost = Number(items.reduce((s, it) => s + it.totalCost, 0).toFixed(2));
+    const grossProfit = Number((totalRev - totalCost).toFixed(2));
+    const overallMargin = totalRev > 0 ? Number(((grossProfit / totalRev) * 100).toFixed(2)) : 0;
+    const totalUnitsSold = Number(items.reduce((s, it) => s + it.unitsSold, 0).toFixed(3));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        summary: {
+          totalRevenue: totalRev,
+          totalCost,
+          grossProfit,
+          overallMarginPercent: overallMargin,
+          productsCount: items.length,
+          totalUnitsSold,
+        },
+        items,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// 6. Purchases & Stock Additions Report (Restocks & New Products Valuation)
+export async function getStockAdditionsReport(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { startDate, endDate } = req.query;
+    const dateFilter = getDateRange(startDate as string, endDate as string);
+
+    // 1. Fulfilled Purchase Orders in that date range
+    const poFilter: any = {
+      status: 'fulfilled',
+    };
+    if (dateFilter.createdAt) {
+      poFilter.receivedAt = dateFilter.createdAt;
+    }
+
+    const purchaseOrders = await PurchaseOrder.find(poFilter)
+      .populate('supplier', 'name phone')
+      .populate('createdBy', 'name')
+      .populate('items.product', 'sku unit')
+      .sort({ receivedAt: -1, createdAt: -1 });
+
+    const restockItems: any[] = [];
+    let totalRestockCost = 0;
+    let totalRestockUnits = 0;
+
+    for (const po of purchaseOrders) {
+      const supplierName = typeof po.supplier === 'object' && po.supplier ? (po.supplier as any).name : 'Vendor';
+      for (const it of po.items) {
+        if (it.qtyReceived > 0) {
+          const itemTotal = Number((it.qtyReceived * it.unitCost).toFixed(2));
+          totalRestockCost += itemTotal;
+          totalRestockUnits += it.qtyReceived;
+
+          const prod = it.product as any;
+          const sku = prod && typeof prod === 'object' && prod.sku ? prod.sku : '';
+          const unit = prod && typeof prod === 'object' && prod.unit ? prod.unit : 'pcs';
+
+          restockItems.push({
+            _id: `${po._id}_${prod?._id || it.product}`,
+            productId: prod?._id ? prod._id.toString() : it.product.toString(),
+            productName: it.productName,
+            sku,
+            unit,
+            qtyAdded: it.qtyReceived,
+            unitCost: it.unitCost,
+            totalCost: itemTotal,
+            type: 'purchase_order',
+            refId: po.poNumber,
+            supplierName,
+            date: po.receivedAt ? po.receivedAt.toISOString() : po.updatedAt.toISOString(),
+            user: typeof po.createdBy === 'object' && po.createdBy ? (po.createdBy as any).name : 'Owner',
+          });
+        }
+      }
+    }
+
+    // 2. Newly Registered Products in that date range
+    const prodFilter: any = { ...dateFilter };
+    const newProductsDocs = await Product.find(prodFilter)
+      .populate('category', 'name')
+      .sort({ createdAt: -1 });
+
+    let newProductsInitialCost = 0;
+    const newProducts = newProductsDocs.map((p) => {
+      const initialCost = Number((p.stock * p.purchasePrice).toFixed(2));
+      newProductsInitialCost += initialCost;
+      return {
+        _id: p._id.toString(),
+        name: p.name,
+        sku: p.sku,
+        unit: p.unit,
+        categoryName: typeof p.category === 'object' && p.category ? (p.category as any).name : 'General',
+        initialStock: p.stock,
+        purchasePrice: p.purchasePrice,
+        sellingPrice: p.sellingPrice,
+        totalInitialCost: initialCost,
+        createdAt: p.createdAt.toISOString(),
+      };
+    });
+
+    totalRestockCost = Number(totalRestockCost.toFixed(2));
+    totalRestockUnits = Number(totalRestockUnits.toFixed(3));
+    newProductsInitialCost = Number(newProductsInitialCost.toFixed(2));
+    const grandTotalProcurementCost = Number((totalRestockCost + newProductsInitialCost).toFixed(2));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        summary: {
+          totalRestockCost,
+          totalRestockUnits,
+          newProductsInitialCost,
+          newProductsCount: newProducts.length,
+          grandTotalProcurementCost,
+        },
+        restockItems,
+        newProducts,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// 7. Damages, Waste & Stock Loss Report
+export async function getDamagesReport(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { startDate, endDate, q } = req.query;
+    const dateFilter = getDateRange(startDate as string, endDate as string);
+
+    // Stock movements where type is 'adjustment' and qtyChange < 0 (deduction/loss)
+    const movementFilter: any = {
+      type: 'adjustment',
+      qtyChange: { $lt: 0 },
+      ...dateFilter,
+    };
+
+    const movements = await StockMovement.find(movementFilter)
+      .populate('product', 'name sku unit purchasePrice sellingPrice')
+      .populate('user', 'name role')
+      .sort({ createdAt: -1 });
+
+    let totalLossAmount = 0;
+    let totalDamagedUnits = 0;
+
+    let items = movements
+      .map((m) => {
+        const prod = m.product as any;
+        if (!prod) return null;
+        const qtyLost = Math.abs(m.qtyChange);
+        const unitCost = prod.purchasePrice || 0;
+        const totalLoss = Number((qtyLost * unitCost).toFixed(2));
+
+        totalLossAmount += totalLoss;
+        totalDamagedUnits += qtyLost;
+
+        return {
+          _id: m._id.toString(),
+          productId: prod._id.toString(),
+          productName: prod.name,
+          sku: prod.sku,
+          unit: prod.unit,
+          qtyLost,
+          unitCost,
+          totalLoss,
+          reason: m.reason || 'Damage/Loss',
+          date: m.createdAt.toISOString(),
+          userName: typeof m.user === 'object' && m.user ? (m.user as any).name : 'Staff',
+        };
+      })
+      .filter(Boolean) as any[];
+
+    if (q && typeof q === 'string' && q.trim()) {
+      const query = q.trim().toLowerCase();
+      items = items.filter(
+        (it) =>
+          it.productName.toLowerCase().includes(query) ||
+          it.sku.toLowerCase().includes(query) ||
+          it.reason.toLowerCase().includes(query)
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        summary: {
+          totalLossAmount: Number(totalLossAmount.toFixed(2)),
+          totalDamagedUnits: Number(totalDamagedUnits.toFixed(3)),
+          totalIncidents: items.length,
+        },
+        items,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// 8. Overall High-Level Financial Health & Business Overview
+export async function getFinancialOverviewReport(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { startDate, endDate } = req.query;
+    const dateFilter = getDateRange(startDate as string, endDate as string);
+
+    const [salesAgg, inventoryAgg, damageAgg, returnsAgg, restockAgg] = await Promise.all([
+      // Sales & Cost of Goods Sold
+      Sale.aggregate([
+        { $match: { status: 'completed', ...dateFilter } },
+        { $unwind: '$items' },
+        {
+          $group: {
+            _id: '$_id',
+            total: { $first: '$total' },
+            saleCost: {
+              $sum: { $multiply: ['$items.qty', '$items.unitCost'] },
+            },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: '$total' },
+            totalCost: { $sum: '$saleCost' },
+          },
+        },
+      ]),
+
+      // Current Inventory Valuation
+      Product.aggregate([
+        { $match: { isActive: true } },
+        {
+          $group: {
+            _id: null,
+            inventoryCost: { $sum: { $multiply: ['$stock', '$purchasePrice'] } },
+            inventoryRetail: { $sum: { $multiply: ['$stock', '$sellingPrice'] } },
+          },
+        },
+      ]),
+
+      // Damaged goods financial loss
+      StockMovement.aggregate([
+        {
+          $match: {
+            type: 'adjustment',
+            qtyChange: { $lt: 0 },
+            ...dateFilter,
+          },
+        },
+        {
+          $lookup: {
+            from: 'products',
+            localField: 'product',
+            foreignField: '_id',
+            as: 'p',
+          },
+        },
+        { $unwind: '$p' },
+        {
+          $group: {
+            _id: null,
+            totalLoss: {
+              $sum: {
+                $multiply: [{ $abs: '$qtyChange' }, { $ifNull: ['$p.purchasePrice', 0] }],
+              },
+            },
+          },
+        },
+      ]),
+
+      // Customer Returns & Supplier Returns
+      ProductReturn.aggregate([
+        { $match: { ...dateFilter } },
+        {
+          $group: {
+            _id: '$returnType',
+            totalAmount: { $sum: '$totalAmount' },
+            totalQty: { $sum: '$quantity' },
+          },
+        },
+      ]),
+
+      // Restock purchase orders total spend
+      PurchaseOrder.aggregate([
+        {
+          $match: {
+            status: 'fulfilled',
+            ...(dateFilter.createdAt ? { receivedAt: dateFilter.createdAt } : {}),
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalSpend: { $sum: '$totalCost' },
+          },
+        },
+      ]),
+    ]);
+
+    const salesData = salesAgg[0] || { totalRevenue: 0, totalCost: 0 };
+    const invData = inventoryAgg[0] || { inventoryCost: 0, inventoryRetail: 0 };
+    const damageLoss = damageAgg[0]?.totalLoss || 0;
+    const restockSpend = restockAgg[0]?.totalSpend || 0;
+
+    let customerReturnsRefunded = 0;
+    let supplierReturnsCredit = 0;
+    for (const r of returnsAgg) {
+      if (r._id === 'customer_return') {
+        customerReturnsRefunded = r.totalAmount || 0;
+      } else if (r._id === 'supplier_return') {
+        supplierReturnsCredit = r.totalAmount || 0;
+      }
+    }
+
+    const totalRevenue = Number(salesData.totalRevenue.toFixed(2));
+    const totalCostOfGoodsSold = Number(salesData.totalCost.toFixed(2));
+    const netGrossProfit = Number((totalRevenue - totalCostOfGoodsSold).toFixed(2));
+    const overallProfitMargin =
+      totalRevenue > 0 ? Number(((netGrossProfit / totalRevenue) * 100).toFixed(2)) : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalSalesRevenue: totalRevenue,
+        totalCostOfGoodsSold,
+        netGrossProfit,
+        overallProfitMargin,
+        totalRestockProcurement: Number(restockSpend.toFixed(2)),
+        newProductInvestment: 0,
+        totalDamageLoss: Number(damageLoss.toFixed(2)),
+        totalCustomerReturnsRefunded: Number(customerReturnsRefunded.toFixed(2)),
+        totalSupplierReturnsCredit: Number(supplierReturnsCredit.toFixed(2)),
+        currentInventoryCostValuation: Number(invData.inventoryCost.toFixed(2)),
+        currentInventoryRetailValuation: Number(invData.inventoryRetail.toFixed(2)),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 

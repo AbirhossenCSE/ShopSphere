@@ -4,6 +4,10 @@ import {
   getProfitLossReport,
   getBestSellersReport,
   getSlowMovingReport,
+  getProductProfitsReport,
+  getStockAdditionsReport,
+  getDamagesReport,
+  getFinancialOverviewReport,
 } from '../controllers/report.controller';
 import { requireAuth, requireOwner } from '../middleware/auth.middleware';
 
@@ -16,6 +20,10 @@ router.get('/dashboard-summary', getDashboardSummary);
 router.get('/profit-loss', getProfitLossReport);
 router.get('/best-sellers', getBestSellersReport);
 router.get('/slow-moving', getSlowMovingReport);
+router.get('/product-profits', getProductProfitsReport);
+router.get('/stock-additions', getStockAdditionsReport);
+router.get('/damages', getDamagesReport);
+router.get('/financial-overview', getFinancialOverviewReport);
 
 export default router;
 

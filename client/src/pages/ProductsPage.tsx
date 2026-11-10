@@ -1477,7 +1477,7 @@ export const ProductsPage: React.FC = () => {
                 <input
                   type="number"
                   min="0.001"
-                  step="0.01"
+                  step="any"
                   required
                   value={adjustForm.quantity}
                   onChange={(e) => setAdjustForm({ ...adjustForm, quantity: parseFloat(e.target.value) || 0 })}

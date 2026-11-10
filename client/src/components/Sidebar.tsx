@@ -25,6 +25,9 @@ import {
   ClipboardList,
   ShoppingBag,
   PlusCircle,
+  BarChart3,
+  TrendingUp,
+  RotateCcw,
   X
 } from 'lucide-react';
 
@@ -58,9 +61,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [supplierCount, setSupplierCount] = useState<number>(0);
   const [pendingPoCount, setPendingPoCount] = useState<number>(0);
 
+  // Accordion state for Reports & Analytics sub-menu (initially collapsed)
+  const isReportsActive = location.pathname.startsWith('/reports');
+  const [isReportsMenuOpen, setIsReportsMenuOpen] = useState<boolean>(false);
+
   const currentTab = searchParams.get('tab') || 'catalog';
   const currentCategory = searchParams.get('category') || '';
   const currentPoTab = searchParams.get('tab') || 'orders';
+  const currentReportTab = searchParams.get('tab') || 'profits';
 
   // Load categories, low stock, suppliers and PO counts for sub-menus
   useEffect(() => {
@@ -420,6 +428,95 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           {supplierCount}
                         </span>
                       )}
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Reports & Analytics (COLLAPSIBLE MAIN MENU - Owner only) */}
+            {isOwner && (
+              <div className="space-y-1">
+                {/* Main Menu Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsReportsMenuOpen(!isReportsMenuOpen)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                    isReportsActive
+                      ? 'bg-slate-100 text-slate-900 font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <BarChart3 className="w-4 h-4 text-emerald-600" />
+                    <span>Reports & Analytics</span>
+                  </div>
+                  <div>
+                    {isReportsMenuOpen ? (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    )}
+                  </div>
+                </button>
+
+                {/* Sub-menu Items (Expands when clicked) */}
+                {isReportsMenuOpen && (
+                  <div className="pl-6 pr-2 py-1 space-y-1 border-l-2 border-slate-100 ml-4 animate-in fade-in slide-in-from-top-1 duration-150">
+                    {/* Sub 1: Sales & Product Profits */}
+                    <Link
+                      to="/reports?tab=profits"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isReportsActive && currentReportTab === 'profits'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Sales & Product Profits</span>
+                    </Link>
+
+                    {/* Sub 2: Stock In & Purchases */}
+                    <Link
+                      to="/reports?tab=purchases"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isReportsActive && currentReportTab === 'purchases'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Truck className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Stock In & Purchases</span>
+                    </Link>
+
+                    {/* Sub 3: Damages & Losses */}
+                    <Link
+                      to="/reports?tab=damages"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isReportsActive && currentReportTab === 'damages'
+                          ? 'bg-rose-50 text-rose-800 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Damages & Losses</span>
+                    </Link>
+
+                    {/* Sub 4: Returns & Expiry */}
+                    <Link
+                      to="/reports?tab=returns"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isReportsActive && currentReportTab === 'returns'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Returns & Expiry</span>
                     </Link>
                   </div>
                 )}

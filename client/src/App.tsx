@@ -14,6 +14,7 @@ import { PosBillingPage } from './pages/PosBillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProductFormPage } from './pages/ProductFormPage';
+import { ReportsPage } from './pages/ReportsPage';
 
 const AppLayout: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -112,6 +113,16 @@ const AppLayout: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <PosBillingPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Business Reports & Financial Audit (Owner only) */}
+            <Route
+              path="/reports"
+              element={
+                <ProtectedRoute requiredRole="owner">
+                  <ReportsPage />
                 </ProtectedRoute>
               }
             />

@@ -805,6 +805,7 @@ export const PosBillingPage: React.FC = () => {
                   <input
                     type="number"
                     min="0"
+                    step="any"
                     max={discountType === 'percent' ? 100 : subtotal}
                     value={discountValue || ''}
                     placeholder="0"

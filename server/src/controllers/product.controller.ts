@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { Product } from '../models/product.model';
 import { Category } from '../models/category.model';
+import { StockMovement } from '../models/stockMovement.model';
 import { createProductSchema, updateProductSchema } from '../validators/product.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
@@ -161,6 +162,18 @@ export async function createProduct(
       expDate: parsed.expDate ? new Date(parsed.expDate) : undefined,
       isActive: true,
     });
+
+    if (product.stock > 0) {
+      await StockMovement.create({
+        product: product._id,
+        type: 'purchase',
+        qtyChange: product.stock,
+        balanceAfter: product.stock,
+        reason: 'Initial stock on product creation',
+        refId: 'NEW_PRODUCT',
+        user: req.user!._id,
+      });
+    }
 
     const populated = await Product.findById(product._id).populate('category', 'name');
 

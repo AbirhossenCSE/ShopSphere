@@ -9,4 +9,5 @@ export * from './types/stockMovement';
 export * from './types/restockRequest';
 export * from './types/auditLog';
 export * from './types/report';
+export * from './types/productReturn';
 

@@ -11,6 +11,7 @@ import saleRoutes from './sale.routes';
 import reportRoutes from './report.routes';
 import auditLogRoutes from './auditLog.routes';
 import restockRequestRoutes from './restockRequest.routes';
+import productReturnRoutes from './productReturn.routes';
 import { requireDatabase } from '../middleware/database.middleware';
 
 const router = Router();
@@ -26,6 +27,7 @@ router.use('/purchase-orders', requireDatabase, purchaseOrderRoutes);
 router.use('/restock-requests', requireDatabase, restockRequestRoutes);
 router.use('/sales', requireDatabase, saleRoutes);
 router.use('/reports', requireDatabase, reportRoutes);
+router.use('/returns', requireDatabase, productReturnRoutes);
 router.use('/audit-logs', requireDatabase, auditLogRoutes);
 
 export default router;
