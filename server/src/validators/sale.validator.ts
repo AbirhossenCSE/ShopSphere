@@ -13,9 +13,30 @@ export const createSaleSchema = z.object({
   items: z
     .array(saleItemInputSchema)
     .min(1, 'Sale must include at least one product item'),
+  customerPhone: z
+    .string()
+    .trim()
+    .max(20, 'Customer phone cannot exceed 20 characters')
+    .optional()
+    .or(z.literal('')),
+  customerName: z
+    .string()
+    .trim()
+    .max(100, 'Customer name cannot exceed 100 characters')
+    .optional()
+    .or(z.literal('')),
   discount: z
     .number()
     .min(0, 'Discount cannot be negative')
+    .optional()
+    .default(0),
+  discountType: z
+    .enum(['flat', 'percent'])
+    .optional()
+    .default('flat'),
+  discountValue: z
+    .number()
+    .min(0, 'Discount value cannot be negative')
     .optional()
     .default(0),
   paymentMethod: z

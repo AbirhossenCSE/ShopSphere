@@ -138,7 +138,16 @@ export async function createSale(
       const subtotal = Number(
         snapshots.reduce((sum, item) => sum + item.subtotal, 0).toFixed(2)
       );
-      const discount = Number(Math.min(parsed.discount || 0, subtotal).toFixed(2));
+
+      let rawDiscount = parsed.discount || 0;
+      if (parsed.discountType === 'percent') {
+        const percentVal = parsed.discountValue ?? 0;
+        rawDiscount = Number(((subtotal * percentVal) / 100).toFixed(2));
+      } else if (parsed.discountValue && parsed.discountValue > 0) {
+        rawDiscount = parsed.discountValue;
+      }
+
+      const discount = Number(Math.min(rawDiscount, subtotal).toFixed(2));
       const total = Number((subtotal - discount).toFixed(2));
 
       if (parsed.paidAmount < total) {
@@ -155,9 +164,13 @@ export async function createSale(
           {
             invoiceNo,
             salesman: req.user!._id,
+            customerPhone: parsed.customerPhone || undefined,
+            customerName: parsed.customerName || undefined,
             items: snapshots,
             subtotal,
             discount,
+            discountType: parsed.discountType || 'flat',
+            discountValue: parsed.discountValue || 0,
             total,
             paymentMethod: parsed.paymentMethod,
             paidAmount: parsed.paidAmount,
@@ -241,7 +254,11 @@ export async function getSales(
     }
 
     if (q && typeof q === 'string' && q.trim()) {
-      filter.invoiceNo = { $regex: q.trim(), $options: 'i' };
+      const escapedQ = q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { invoiceNo: { $regex: escapedQ, $options: 'i' } },
+        { customerPhone: { $regex: escapedQ, $options: 'i' } },
+      ];
     }
 
     // Date range filter

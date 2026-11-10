@@ -15,9 +15,13 @@ export interface ISaleItemSnapshot {
 export interface ISale extends Document {
   invoiceNo: string;
   salesman: Types.ObjectId;
+  customerPhone?: string;
+  customerName?: string;
   items: ISaleItemSnapshot[];
   subtotal: number;
   discount: number;
+  discountType?: 'flat' | 'percent';
+  discountValue?: number;
   total: number;
   paymentMethod: PaymentMethod;
   paidAmount: number;
@@ -93,6 +97,15 @@ const saleSchema = new Schema<ISale>(
       required: [true, 'Salesman reference is required'],
       index: true,
     },
+    customerPhone: {
+      type: String,
+      trim: true,
+      index: true,
+    },
+    customerName: {
+      type: String,
+      trim: true,
+    },
     items: {
       type: [saleItemSnapshotSchema],
       required: [true, 'Sale must contain at least one item'],
@@ -110,6 +123,16 @@ const saleSchema = new Schema<ISale>(
       type: Number,
       default: 0,
       min: [0, 'Discount cannot be negative'],
+    },
+    discountType: {
+      type: String,
+      enum: ['flat', 'percent'],
+      default: 'flat',
+    },
+    discountValue: {
+      type: Number,
+      default: 0,
+      min: [0, 'Discount value cannot be negative'],
     },
     total: {
       type: Number,

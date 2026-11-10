@@ -71,10 +71,10 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
         </div>
 
         {/* Printable Thermal Receipt Container */}
-        <div className="p-5 max-h-[55vh] overflow-y-auto bg-slate-50 flex justify-center">
+        <div className="p-4 sm:p-6 max-h-[60vh] overflow-y-auto bg-slate-100 flex flex-col items-center">
           <div
             id="printable-receipt"
-            className="w-full max-w-[340px] bg-white p-4 rounded-xl border border-dashed border-slate-300 shadow-sm font-mono text-xs text-slate-900"
+            className="w-full max-w-[340px] shrink-0 h-auto bg-white p-5 rounded-2xl border-2 border-dashed border-slate-300 shadow-md font-mono text-xs text-slate-900 transition-all"
           >
             {/* SuperShop Header */}
             <div className="text-center pb-3 border-b border-dashed border-slate-300">
@@ -107,6 +107,12 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 <span className="text-slate-500">Cashier:</span>
                 <span className="font-semibold">{cashierName}</span>
               </div>
+              {sale.customerPhone && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Customer Mobile:</span>
+                  <span className="font-semibold text-slate-800">{sale.customerPhone}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-slate-500">Payment:</span>
                 <span className="uppercase font-bold text-emerald-700">{sale.paymentMethod}</span>
@@ -119,11 +125,11 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 <span>Item</span>
                 <span>Total</span>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {sale.items.map((item, index) => (
                   <div key={index} className="text-[11px]">
-                    <div className="font-bold text-slate-800 line-clamp-1">{item.name}</div>
-                    <div className="flex justify-between text-slate-500 text-[10px] pl-1">
+                    <div className="font-bold text-slate-800 break-words">{item.name}</div>
+                    <div className="flex justify-between text-slate-500 text-[10px] pl-1 pt-0.5">
                       <span>
                         {item.qty} {item.unit} x ৳{item.unitPrice.toFixed(2)}
                       </span>
@@ -137,18 +143,20 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             </div>
 
             {/* Bill Summary */}
-            <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1 font-bold">
+            <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1.5 font-bold">
               <div className="flex justify-between font-normal text-slate-600">
                 <span>Subtotal:</span>
                 <span>৳{sale.subtotal.toFixed(2)}</span>
               </div>
               {sale.discount > 0 && (
                 <div className="flex justify-between text-emerald-700">
-                  <span>Discount:</span>
+                  <span>
+                    Discount {sale.discountType === 'percent' && sale.discountValue ? `(${sale.discountValue}%)` : ''}:
+                  </span>
                   <span>-৳{sale.discount.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-black pt-1 border-t border-slate-200 text-slate-900">
+              <div className="flex justify-between text-sm font-black pt-1.5 border-t border-slate-200 text-slate-900">
                 <span>GRAND TOTAL:</span>
                 <span>৳{sale.total.toFixed(2)}</span>
               </div>

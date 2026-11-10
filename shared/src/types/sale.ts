@@ -20,9 +20,13 @@ export interface SaleDto {
   _id: string;
   invoiceNo: string;
   salesman: UserDto | string;
+  customerPhone?: string;
+  customerName?: string;
   items: SaleItemSnapshot[];
   subtotal: number;
   discount: number;
+  discountType?: 'flat' | 'percent';
+  discountValue?: number;
   total: number;
   paymentMethod: PaymentMethod;
   paidAmount: number;
@@ -42,7 +46,11 @@ export interface CreateSaleItemInput {
 
 export interface CreateSaleInput {
   items: CreateSaleItemInput[];
+  customerPhone?: string;
+  customerName?: string;
   discount?: number;
+  discountType?: 'flat' | 'percent';
+  discountValue?: number;
   paymentMethod: PaymentMethod;
   paidAmount: number;
 }

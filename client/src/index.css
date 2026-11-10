@@ -20,17 +20,19 @@
     visibility: visible;
   }
   #printable-receipt {
-    position: fixed;
+    position: absolute;
     left: 0;
     top: 0;
     width: 80mm;
     max-width: 100%;
-    margin: 0 auto;
-    padding: 8px;
+    margin: 0;
+    padding: 8px 10px;
     background: white !important;
     color: black !important;
     box-shadow: none !important;
     border: none !important;
+    height: auto !important;
+    min-height: auto !important;
   }
   @page {
     size: auto;
