@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useStoreSettings, THEME_PRESETS } from '../context/StoreSettingsContext';
 import { api } from '../services/api';
 import { UserDto } from '@shopsphere/shared';
 import {
@@ -23,13 +24,38 @@ import {
   LayoutDashboard,
   LogOut,
   Sparkles,
+  Store,
+  Palette,
+  Image as ImageIcon,
+  MapPin,
+  FileText,
+  DollarSign,
+  Check,
+  RotateCcw,
+  Crown,
+  CheckCircle,
+  X
 } from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+
+function hexToRgba(hex: string, alpha: number): string {
+  const cleanHex = hex.replace('#', '');
+  const r = parseInt(cleanHex.substring(0, 2), 16) || 16;
+  const g = parseInt(cleanHex.substring(2, 4), 16) || 185;
+  const b = parseInt(cleanHex.substring(4, 6), 16) || 129;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 export const ProfilePage: React.FC = () => {
   const { user, isOwner, updateUser, logout } = useAuth();
+  const { settings, updateSettings, activePalette } = useStoreSettings();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Tab state: 'personal' for everyone, 'shop' exclusively for owner
+  const initialTab = searchParams.get('tab') === 'shop' && isOwner ? 'shop' : 'personal';
+  const [activeTab, setActiveTab] = useState<'personal' | 'shop'>(initialTab);
 
   // Profile details state
   const [name, setName] = useState('');
@@ -46,7 +72,20 @@ export const ProfilePage: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
-  // Initialize form fields when user loads
+  // Store settings state (Owner only)
+  const [shopName, setShopName] = useState(settings.shopName || '');
+  const [tagline, setTagline] = useState(settings.tagline || '');
+  const [logoUrl, setLogoUrl] = useState(settings.logoUrl || '');
+  const [selectedPreset, setSelectedPreset] = useState(settings.presetTheme || 'emerald');
+  const [customColor, setCustomColor] = useState(settings.themeColor || '#10b981');
+  const [phoneStore, setPhoneStore] = useState(settings.phone || '');
+  const [emailStore, setEmailStore] = useState(settings.email || '');
+  const [addressStore, setAddressStore] = useState(settings.address || '');
+  const [receiptFooter, setReceiptFooter] = useState(settings.receiptFooter || '');
+  const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol || '৳');
+  const [isSavingShop, setIsSavingShop] = useState(false);
+
+  // Initialize profile form fields when user loads
   useEffect(() => {
     if (user) {
       setName(user.name || '');
@@ -54,6 +93,22 @@ export const ProfilePage: React.FC = () => {
       setEmail(user.email || '');
     }
   }, [user]);
+
+  // Sync shop settings state with loaded settings
+  useEffect(() => {
+    if (settings) {
+      setShopName(settings.shopName || '');
+      setTagline(settings.tagline || '');
+      setLogoUrl(settings.logoUrl || '');
+      setSelectedPreset(settings.presetTheme || 'emerald');
+      setCustomColor(settings.themeColor || '#10b981');
+      setPhoneStore(settings.phone || '');
+      setEmailStore(settings.email || '');
+      setAddressStore(settings.address || '');
+      setReceiptFooter(settings.receiptFooter || '');
+      setCurrencySymbol(settings.currencySymbol || '৳');
+    }
+  }, [settings]);
 
   // Handle personal info update
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -101,49 +156,94 @@ export const ProfilePage: React.FC = () => {
       toast.warning('Please enter your current password', 'Validation Error');
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
+    if (newPassword.length < 6) {
       toast.warning('New password must be at least 6 characters long', 'Validation Error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      toast.warning('New password and confirmation password do not match', 'Password Mismatch');
+      toast.warning('New passwords do not match', 'Validation Error');
       return;
     }
 
     setIsUpdatingPassword(true);
     try {
-      const res = await api.put<{ success: boolean; message: string; data: UserDto }>(
-        '/auth/profile',
-        {
-          currentPassword,
-          newPassword,
-        }
-      );
+      await api.put('/auth/password', {
+        currentPassword,
+        newPassword,
+      });
 
-      updateUser(res.data.data);
+      toast.success('Password has been changed successfully. Use it next time you sign in.', 'Password Updated');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      toast.success('Your account password has been changed successfully', 'Password Updated');
     } catch (err: any) {
-      const errMsg = err.response?.data?.message || 'Failed to update password';
+      const errMsg = err.response?.data?.message || 'Failed to update password. Check current password.';
       toast.error(errMsg, 'Password Change Failed');
     } finally {
       setIsUpdatingPassword(false);
     }
   };
 
-  // Reset details form to current user values
+  // Reset personal profile changes
   const handleResetProfile = () => {
     if (user) {
       setName(user.name || '');
       setPhone(user.phone || '');
       setEmail(user.email || '');
-      toast.info('Form fields reset to current profile values');
     }
   };
 
-  // Format joined date
+  // Reset store settings
+  const handleResetShopSettings = () => {
+    setShopName(settings.shopName || '');
+    setTagline(settings.tagline || '');
+    setLogoUrl(settings.logoUrl || '');
+    setSelectedPreset(settings.presetTheme || 'emerald');
+    setCustomColor(settings.themeColor || '#10b981');
+    setPhoneStore(settings.phone || '');
+    setEmailStore(settings.email || '');
+    setAddressStore(settings.address || '');
+    setReceiptFooter(settings.receiptFooter || '');
+    setCurrencySymbol(settings.currencySymbol || '৳');
+  };
+
+  // Handle store settings save (Owner only)
+  const handleSaveShopSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shopName.trim()) {
+      toast.warning('Shop name cannot be empty', 'Validation Error');
+      return;
+    }
+
+    setIsSavingShop(true);
+    try {
+      const chosenColor =
+        selectedPreset === 'custom'
+          ? customColor
+          : THEME_PRESETS[selectedPreset]?.primary || customColor;
+
+      await updateSettings({
+        shopName: shopName.trim(),
+        tagline: tagline.trim(),
+        logoUrl: logoUrl.trim(),
+        presetTheme: selectedPreset,
+        themeColor: chosenColor,
+        phone: phoneStore.trim(),
+        email: emailStore.trim(),
+        address: addressStore.trim(),
+        receiptFooter: receiptFooter.trim(),
+        currencySymbol: currencySymbol.trim() || '৳',
+      });
+
+      toast.success('Shop identity and theme color updated successfully!', 'Store Settings Saved');
+    } catch (err: any) {
+      const msg = err.response?.data?.message || 'Failed to update store settings';
+      toast.error(msg, 'Update Failed');
+    } finally {
+      setIsSavingShop(false);
+    }
+  };
+
   const formattedJoinedDate = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -158,18 +258,40 @@ export const ProfilePage: React.FC = () => {
       phone.trim() !== user.phone ||
       email.trim() !== user.email);
 
+  const hasShopChanges =
+    shopName.trim() !== (settings.shopName || '') ||
+    tagline.trim() !== (settings.tagline || '') ||
+    logoUrl.trim() !== (settings.logoUrl || '') ||
+    selectedPreset !== (settings.presetTheme || 'emerald') ||
+    customColor.toLowerCase() !== (settings.themeColor || '#10b981').toLowerCase() ||
+    phoneStore.trim() !== (settings.phone || '') ||
+    emailStore.trim() !== (settings.email || '') ||
+    addressStore.trim() !== (settings.address || '') ||
+    receiptFooter.trim() !== (settings.receiptFooter || '') ||
+    currencySymbol.trim() !== (settings.currencySymbol || '৳');
+
+  const currentPreviewColor =
+    selectedPreset === 'custom'
+      ? customColor
+      : THEME_PRESETS[selectedPreset]?.primary || '#10b981';
+
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       {/* 1. Header Banner Showcase */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 p-6 sm:p-8 text-white shadow-xl">
-        {/* Background Ambient Glows */}
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-950 p-6 sm:p-8 text-white shadow-xl">
+        {/* Background Ambient Glow */}
+        <div
+          className="absolute -top-24 -right-24 w-72 h-72 rounded-full blur-3xl pointer-events-none opacity-30"
+          style={{ backgroundColor: currentPreviewColor }}
+        />
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
             {/* Avatar Circle */}
-            <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white font-black text-3xl shadow-inner flex items-center justify-center flex-shrink-0 text-emerald-300">
+            <div
+              className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white font-black text-3xl shadow-inner flex items-center justify-center flex-shrink-0"
+              style={{ color: currentPreviewColor }}
+            >
               {user?.name?.charAt(0).toUpperCase() || 'U'}
             </div>
 
@@ -179,8 +301,8 @@ export const ProfilePage: React.FC = () => {
                   {user?.name || 'User Profile'}
                 </h1>
                 {isOwner ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                    <Crown className="w-3.5 h-3.5" />
                     SuperShop Owner
                   </span>
                 ) : (
@@ -197,11 +319,11 @@ export const ProfilePage: React.FC = () => {
 
               <p className="text-slate-300 text-xs sm:text-sm mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-emerald-400" />
+                  <Mail className="w-3.5 h-3.5 text-slate-400" />
                   {user?.email}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                  <Phone className="w-3.5 h-3.5 text-slate-400" />
                   {user?.phone}
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-400">
@@ -247,104 +369,427 @@ export const ProfilePage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Main Content Grid (Forms + Permissions/Security Info) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column (col-span-2): Forms */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Card A: Personal Details Form */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+      {/* 2. Tab Navigation Switcher */}
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 pb-3">
+        {/* Tab 1: Personal Profile */}
+        <button
+          onClick={() => {
+            setActiveTab('personal');
+            setSearchParams({});
+          }}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'personal'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <User className="w-4 h-4" />
+          <span>Personal Profile & Password</span>
+        </button>
+
+        {/* Tab 2: Shop Settings & Branding (OWNER ONLY) */}
+        {isOwner && (
+          <button
+            onClick={() => {
+              setActiveTab('shop');
+              setSearchParams({ tab: 'shop' });
+            }}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              activeTab === 'shop'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+            }`}
+          >
+            <Store className="w-4 h-4 text-emerald-600" />
+            <span>Shop Identity & Website Theme</span>
+            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-xs">
+              Owner Only
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* ========================================================================= */}
+      {/* VIEW A: OWNER EXCLUSIVE - SHOP SETTINGS & BRANDING                        */}
+      {/* ========================================================================= */}
+      {activeTab === 'shop' && isOwner ? (
+        <div className="space-y-6">
+          {/* Section 1: Live Interactive Store Preview Card */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2 mb-4">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <User className="w-4 h-4 text-emerald-600" />
-                  Personal Information
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Update your display name, contact phone number, and login credentials.
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-emerald-600" />
+                  Live Store Branding Preview
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Real-time preview of how your shop name, logo, and theme color look across the system
                 </p>
               </div>
 
-              {hasProfileChanges && (
-                <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                  Unsaved Changes
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                  Theme: {selectedPreset === 'custom' ? customColor : THEME_PRESETS[selectedPreset]?.label}
                 </span>
-              )}
+                {hasShopChanges && (
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 animate-pulse">
+                    Unsaved Preview
+                  </span>
+                )}
+              </div>
             </div>
 
-            <form onSubmit={handleUpdateProfile} className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Full Name */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-slate-400" />
-                    Full Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Enter your name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                    required
-                  />
+            {/* Mock Header Banner */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md overflow-hidden shrink-0"
+                  style={{ backgroundColor: currentPreviewColor }}
+                >
+                  {logoUrl ? (
+                    <img
+                      src={logoUrl}
+                      alt={shopName}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <Store className="w-6 h-6" />
+                  )}
                 </div>
-
-                {/* Phone Number */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    Phone Number <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. 01700000000"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                    required
-                  />
-                </div>
-
-                {/* Email / Username */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-slate-400" />
-                    Email / Login Username <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. owner@shopsphere.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                    required
-                  />
-                  <p className="text-[11px] text-slate-400">Used to sign in across POS terminal and dashboard.</p>
-                </div>
-
-                {/* Account Role (Read-only) */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                    System Role (Locked)
-                  </label>
-                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm font-semibold cursor-not-allowed">
-                    <span className="capitalize">{user?.role}</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase bg-slate-200 px-2 py-0.5 rounded">
-                      Fixed
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl font-extrabold text-slate-900 tracking-tight">
+                      {shopName || 'ShopSphere'}
+                    </span>
+                    <span
+                      className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor: hexToRgba(currentPreviewColor, 0.15),
+                        color: currentPreviewColor,
+                      }}
+                    >
+                      {tagline || 'POS'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400">Role permissions are centrally controlled.</p>
+                  <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    <span>📞 {phoneStore || '+880 1700-000000'}</span>
+                    <span>📍 {addressStore || 'Mirpur-10, Dhaka'}</span>
+                  </p>
                 </div>
               </div>
 
-              {/* Form Action Buttons */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                {hasProfileChanges && (
+              {/* Sample Styled Buttons */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-sm flex items-center gap-1.5 cursor-default"
+                  style={{ backgroundColor: currentPreviewColor }}
+                >
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  New Sale Bill
+                </button>
+                <div
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold border"
+                  style={{
+                    backgroundColor: hexToRgba(currentPreviewColor, 0.08),
+                    borderColor: hexToRgba(currentPreviewColor, 0.3),
+                    color: currentPreviewColor,
+                  }}
+                >
+                  Active Counter
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Form for Shop Details */}
+          <form onSubmit={handleSaveShopSettings} className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Card 1: Shop Identity & Logo */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+                <div className="pb-3 border-b border-slate-100 flex items-center gap-2 text-slate-900">
+                  <Store className="w-4 h-4 text-emerald-600" />
+                  <h3 className="text-sm font-bold">Shop Identity & Brand Logo</h3>
+                </div>
+
+                {/* Shop Name */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                    <span>Shop / Store Name <span className="text-rose-500">*</span></span>
+                  </label>
+                  <input
+                    type="text"
+                    value={shopName}
+                    onChange={(e) => setShopName(e.target.value)}
+                    placeholder="e.g. ShopSphere SuperShop"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                    required
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    Appears in header, sidebar, invoices, and customer cash memos.
+                  </p>
+                </div>
+
+                {/* Shop Tagline / Category */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Shop Slogan / Tagline
+                  </label>
+                  <input
+                    type="text"
+                    value={tagline}
+                    onChange={(e) => setTagline(e.target.value)}
+                    placeholder="e.g. Physical Retail & Departmental Store"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                  />
+                </div>
+
+                {/* Logo Image URL */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Logo Image URL (Optional)</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={logoUrl}
+                      onChange={(e) => setLogoUrl(e.target.value)}
+                      placeholder="https://example.com/logo.png"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                    />
+                    {logoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoUrl('')}
+                        className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition-colors"
+                        title="Remove custom logo"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  {logoUrl ? (
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                        <img
+                          src={logoUrl}
+                          alt="Logo Preview"
+                          className="max-h-full max-w-full object-contain"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLElement).style.display = 'none';
+                          }}
+                        />
+                      </div>
+                      <span className="text-xs text-slate-600 truncate">
+                        Logo URL active. Leave empty to use standard store icon.
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      If left blank, the modern store vector icon will be displayed.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Card 2: Website Color Theme */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+                <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-slate-900">
+                    <Palette className="w-4 h-4 text-emerald-600" />
+                    <h3 className="text-sm font-bold">Website Color & Theme</h3>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                    Live System-wide
+                  </span>
+                </div>
+
+                <p className="text-xs text-slate-500">
+                  Select a theme color for the entire website (sidebar accents, buttons, cards, and receipts):
+                </p>
+
+                {/* 8 Theme Presets Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {Object.entries(THEME_PRESETS).map(([key, preset]) => {
+                    const isSelected = selectedPreset === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPreset(key);
+                          setCustomColor(preset.primary);
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition-all flex flex-col items-center justify-center gap-1.5 ${
+                          isSelected
+                            ? 'border-slate-900 bg-slate-900 text-white shadow-md scale-102'
+                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-800'
+                        }`}
+                      >
+                        <div
+                          className="w-6 h-6 rounded-full shadow-inner flex items-center justify-center text-white"
+                          style={{ backgroundColor: preset.primary }}
+                        >
+                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                        </div>
+                        <span className="text-[11px] font-bold text-center leading-tight">
+                          {preset.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Color Picker Swatch */}
+                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className="w-7 h-7 rounded-xl shadow-xs shrink-0 border border-slate-300"
+                      style={{ backgroundColor: customColor }}
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 block">Custom Hex Color</span>
+                      <span className="text-[11px] text-slate-500">Pick any custom HEX branding color</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={customColor}
+                      onChange={(e) => {
+                        setCustomColor(e.target.value);
+                        setSelectedPreset('custom');
+                      }}
+                      className="w-8 h-8 p-0.5 rounded-lg border border-slate-300 cursor-pointer bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={customColor}
+                      onChange={(e) => {
+                        setCustomColor(e.target.value);
+                        setSelectedPreset('custom');
+                      }}
+                      placeholder="#10b981"
+                      className="w-24 px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                      maxLength={7}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 3: POS Receipt & Customer Contact Details */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4 lg:col-span-2">
+                <div className="pb-3 border-b border-slate-100 flex items-center gap-2 text-slate-900">
+                  <FileText className="w-4 h-4 text-emerald-600" />
+                  <h3 className="text-sm font-bold">POS Receipt & Contact Information</h3>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {/* Phone */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-400" />
+                      Hotline / Phone
+                    </label>
+                    <input
+                      type="text"
+                      value={phoneStore}
+                      onChange={(e) => setPhoneStore(e.target.value)}
+                      placeholder="+880 1700-000000"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                    />
+                  </div>
+
+                  {/* Email */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" />
+                      Store Email
+                    </label>
+                    <input
+                      type="email"
+                      value={emailStore}
+                      onChange={(e) => setEmailStore(e.target.value)}
+                      placeholder="contact@shopsphere.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                    />
+                  </div>
+
+                  {/* Currency Symbol */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <DollarSign className="w-3.5 h-3.5 text-slate-400" />
+                      Currency Symbol
+                    </label>
+                    <input
+                      type="text"
+                      value={currencySymbol}
+                      onChange={(e) => setCurrencySymbol(e.target.value)}
+                      placeholder="৳"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                    />
+                  </div>
+                </div>
+
+                {/* Address */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                    Physical Store Address (Printed on Receipts)
+                  </label>
+                  <input
+                    type="text"
+                    value={addressStore}
+                    onChange={(e) => setAddressStore(e.target.value)}
+                    placeholder="e.g. Plot 12, Main Road, Mirpur-10, Dhaka"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                  />
+                </div>
+
+                {/* Receipt Footer Note */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-slate-400" />
+                    Receipt Footer Note
+                  </label>
+                  <input
+                    type="text"
+                    value={receiptFooter}
+                    onChange={(e) => setReceiptFooter(e.target.value)}
+                    placeholder="Thank you for shopping with us! Please come again."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Actions Toolbar */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                {hasShopChanges ? (
+                  <span className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4" />
+                    You have unsaved changes in your store branding
+                  </span>
+                ) : (
+                  <span className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 text-emerald-600" />
+                    Store settings are up to date
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                {hasShopChanges && (
                   <button
                     type="button"
-                    onClick={handleResetProfile}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors"
+                    onClick={handleResetShopSettings}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors"
                   >
                     Discard Changes
                   </button>
@@ -352,297 +797,448 @@ export const ProfilePage: React.FC = () => {
 
                 <button
                   type="submit"
-                  disabled={isSavingProfile || !hasProfileChanges}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
-                    hasProfileChanges && !isSavingProfile
-                      ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                      : 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                  }`}
-                >
-                  {isSavingProfile ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Save Profile Changes</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Card B: Security & Password Update */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-100">
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-emerald-600" />
-                Change Password & Security
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Ensure your terminal account uses a strong password to protect retail transactions and stock records.
-              </p>
-            </div>
-
-            <form onSubmit={handleUpdatePassword} className="p-6 space-y-4">
-              <div className="space-y-4 max-w-xl">
-                {/* Current Password */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
-                    <span>Current Password <span className="text-rose-500">*</span></span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showCurrentPassword ? 'text' : 'password'}
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Enter current password"
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                    >
-                      {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* New Password */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                      New Password <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showNewPassword ? 'text' : 'password'}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Min 6 characters"
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
-                        required
-                        minLength={6}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                      >
-                        {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Confirm New Password */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                      Confirm New Password <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Re-type new password"
-                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 transition-all ${
-                          confirmPassword && newPassword !== confirmPassword
-                            ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
-                            : 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-600'
-                        }`}
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                      >
-                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Password Match Status indicator */}
-                {confirmPassword && (
-                  <div className="text-xs flex items-center gap-1.5">
-                    {newPassword === confirmPassword ? (
-                      <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Passwords match
-                      </span>
-                    ) : (
-                      <span className="text-rose-600 font-semibold flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5" /> Passwords do not match yet
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
-                <button
-                  type="submit"
-                  disabled={isUpdatingPassword || !currentPassword || !newPassword || newPassword !== confirmPassword}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
-                    currentPassword && newPassword && newPassword === confirmPassword && !isUpdatingPassword
+                  disabled={isSavingShop || !hasShopChanges}
+                  className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
+                    hasShopChanges && !isSavingShop
                       ? 'bg-slate-900 hover:bg-slate-800'
                       : 'bg-slate-300 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  {isUpdatingPassword ? (
+                  {isSavingShop ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Updating Password...</span>
+                      <span>Saving Store Settings...</span>
                     </>
                   ) : (
                     <>
-                      <KeyRound className="w-3.5 h-3.5" />
-                      <span>Update Password</span>
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save Shop Branding & Theme</span>
                     </>
                   )}
                 </button>
               </div>
-            </form>
+            </div>
+          </form>
+        </div>
+      ) : (
+        /* ========================================================================= */
+        /* VIEW B: PERSONAL PROFILE & PASSWORD UPDATE                                */
+        /* ========================================================================= */
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column (col-span-2): Forms */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Card A: Personal Details Form */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <User className="w-4 h-4 text-emerald-600" />
+                    Personal Information
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Update your display name, contact phone number, and login credentials.
+                  </p>
+                </div>
+
+                {hasProfileChanges && (
+                  <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                    Unsaved Changes
+                  </span>
+                )}
+              </div>
+
+              <form onSubmit={handleUpdateProfile} className="p-6 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Full Name */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-slate-400" />
+                      Full Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Enter your name"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                      required
+                    />
+                  </div>
+
+                  {/* Phone Number */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-400" />
+                      Phone Number <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="e.g. 01700000000"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                      required
+                    />
+                  </div>
+
+                  {/* Email / Username */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" />
+                      Email / Login Username <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="e.g. owner@shopsphere.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                      required
+                    />
+                    <p className="text-[11px] text-slate-400">Used to sign in across POS terminal and dashboard.</p>
+                  </div>
+
+                  {/* Account Role (Read-only) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                      System Role (Locked)
+                    </label>
+                    <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm font-semibold cursor-not-allowed">
+                      <span className="capitalize">{user?.role}</span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase bg-slate-200 px-2 py-0.5 rounded">
+                        Fixed
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">Role permissions are centrally controlled.</p>
+                  </div>
+                </div>
+
+                {/* Form Action Buttons */}
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                  {hasProfileChanges && (
+                    <button
+                      type="button"
+                      onClick={handleResetProfile}
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors"
+                    >
+                      Discard Changes
+                    </button>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isSavingProfile || !hasProfileChanges}
+                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
+                      hasProfileChanges && !isSavingProfile
+                        ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                        : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {isSavingProfile ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Save Profile Changes</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Card B: Security & Password Update */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-emerald-600" />
+                  Change Password & Security
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Ensure your terminal account uses a strong password to protect retail transactions and stock records.
+                </p>
+              </div>
+
+              <form onSubmit={handleUpdatePassword} className="p-6 space-y-4">
+                <div className="space-y-4 max-w-xl">
+                  {/* Current Password */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                      <span>Current Password <span className="text-rose-500">*</span></span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showCurrentPassword ? 'text' : 'password'}
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Enter current password"
+                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                      >
+                        {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* New Password */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        New Password <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showNewPassword ? 'text' : 'password'}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Min 6 characters"
+                          className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
+                          required
+                          minLength={6}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                        >
+                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Confirm New Password */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Confirm New Password <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Re-type new password"
+                          className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 transition-all ${
+                            confirmPassword && newPassword !== confirmPassword
+                              ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
+                              : 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-600'
+                          }`}
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Password Match Status indicator */}
+                  {confirmPassword && (
+                    <div className="text-xs flex items-center gap-1.5">
+                      {newPassword === confirmPassword ? (
+                        <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Passwords match
+                        </span>
+                      ) : (
+                        <span className="text-rose-600 font-semibold flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" /> Passwords do not match yet
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
+                  <button
+                    type="submit"
+                    disabled={isUpdatingPassword || !currentPassword || !newPassword || newPassword !== confirmPassword}
+                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
+                      currentPassword && newPassword && newPassword === confirmPassword && !isUpdatingPassword
+                        ? 'bg-slate-900 hover:bg-slate-800'
+                        : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {isUpdatingPassword ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Updating Password...</span>
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>Update Password</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          {/* Right Column (col-span-1): Role Privileges & Terminal Info */}
+          <div className="space-y-6">
+            {/* Privileges Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                  <Shield className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Role Permissions</h3>
+                  <p className="text-[11px] text-slate-500">Access granted for {user?.role} level</p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 text-xs">
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    POS Counter Billing
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                    Allowed
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    Product Catalog Lookup
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                    Allowed
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    {isOwner ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    Wholesale Cost Visibility
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      isOwner
+                        ? 'text-emerald-700 bg-emerald-50'
+                        : 'text-slate-500 bg-slate-100'
+                    }`}
+                  >
+                    {isOwner ? 'Allowed' : 'Owner Only'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    {isOwner ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    Suppliers & Restock POs
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      isOwner
+                        ? 'text-emerald-700 bg-emerald-50'
+                        : 'text-slate-500 bg-slate-100'
+                    }`}
+                  >
+                    {isOwner ? 'Allowed' : 'Owner Only'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    {isOwner ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    Profit & Sales Reports
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      isOwner
+                        ? 'text-emerald-700 bg-emerald-50'
+                        : 'text-slate-500 bg-slate-100'
+                    }`}
+                  >
+                    {isOwner ? 'Allowed' : 'Owner Only'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    {isOwner ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    Staff & Salesmen Hiring
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      isOwner
+                        ? 'text-emerald-700 bg-emerald-50'
+                        : 'text-slate-500 bg-slate-100'
+                    }`}
+                  >
+                    {isOwner ? 'Allowed' : 'Owner Only'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-slate-700">
+                  <span className="flex items-center gap-2">
+                    {isOwner ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    Store Branding & Theme Customizer
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      isOwner
+                        ? 'text-emerald-700 bg-emerald-50'
+                        : 'text-slate-500 bg-slate-100'
+                    }`}
+                  >
+                    {isOwner ? 'Allowed' : 'Owner Only'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Terminal Security Best Practices */}
+            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                <span>Counter Security Tips</span>
+              </div>
+              <ul className="text-[11px] text-slate-600 space-y-2 list-disc list-inside">
+                <li>Always sign out before stepping away from the POS billing counter.</li>
+                <li>Keep login passwords confidential and never share terminal sessions.</li>
+                <li>Use a distinct password for cashier counters to prevent unauthorized price or void actions.</li>
+              </ul>
+            </div>
           </div>
         </div>
-
-        {/* Right Column (col-span-1): Role Privileges & Terminal Info */}
-        <div className="space-y-6">
-          {/* Privileges Card */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                <Shield className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Role Permissions</h3>
-                <p className="text-[11px] text-slate-500">Access granted for {user?.role} level</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 pt-2 border-t border-slate-100 text-xs">
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  POS Counter Billing
-                </span>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                  Allowed
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Product Catalog Lookup
-                </span>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                  Allowed
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-2">
-                  {isOwner ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  Wholesale Cost Visibility
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                    isOwner
-                      ? 'text-emerald-700 bg-emerald-50'
-                      : 'text-slate-500 bg-slate-100'
-                  }`}
-                >
-                  {isOwner ? 'Allowed' : 'Owner Only'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-2">
-                  {isOwner ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  Suppliers & Restock POs
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                    isOwner
-                      ? 'text-emerald-700 bg-emerald-50'
-                      : 'text-slate-500 bg-slate-100'
-                  }`}
-                >
-                  {isOwner ? 'Allowed' : 'Owner Only'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-2">
-                  {isOwner ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  Profit & Sales Reports
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                    isOwner
-                      ? 'text-emerald-700 bg-emerald-50'
-                      : 'text-slate-500 bg-slate-100'
-                  }`}
-                >
-                  {isOwner ? 'Allowed' : 'Owner Only'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-2">
-                  {isOwner ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  Staff & Salesmen Hiring
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                    isOwner
-                      ? 'text-emerald-700 bg-emerald-50'
-                      : 'text-slate-500 bg-slate-100'
-                  }`}
-                >
-                  {isOwner ? 'Allowed' : 'Owner Only'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Terminal Security Best Practices */}
-          <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-3">
-            <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
-              <span>Counter Security Tips</span>
-            </div>
-            <ul className="text-[11px] text-slate-600 space-y-2 list-disc list-inside">
-              <li>Always sign out before stepping away from the POS billing counter.</li>
-              <li>Keep login passwords confidential and never share terminal sessions.</li>
-              <li>Use a distinct password for cashier counters to prevent unauthorized price or void actions.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };
-

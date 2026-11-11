@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { StoreSettingsProvider } from './context/StoreSettingsContext';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -160,9 +161,11 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <ToastProvider>
-        <BrowserRouter>
-          <AppLayout />
-        </BrowserRouter>
+        <StoreSettingsProvider>
+          <BrowserRouter>
+            <AppLayout />
+          </BrowserRouter>
+        </StoreSettingsProvider>
       </ToastProvider>
     </AuthProvider>
   );

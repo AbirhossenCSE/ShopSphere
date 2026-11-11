@@ -1,6 +1,7 @@
 import React from 'react';
 import { SaleDto } from '@shopsphere/shared';
 import { Printer, CheckCircle2, ArrowRight, X, Store } from 'lucide-react';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 
 interface PrintReceiptModalProps {
   sale: SaleDto;
@@ -13,6 +14,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
   onClose,
   onNewSale,
 }) => {
+  const { settings } = useStoreSettings();
   const handlePrint = () => {
     window.print();
   };
@@ -79,17 +81,21 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             {/* SuperShop Header */}
             <div className="text-center pb-3 border-b border-dashed border-slate-300">
               <div className="flex items-center justify-center gap-1.5 font-sans font-black text-base text-slate-900 tracking-tight">
-                <Store className="w-4 h-4 text-emerald-600" />
-                <span>ShopSphere SuperShop</span>
+                {settings.logoUrl ? (
+                  <img src={settings.logoUrl} alt={settings.shopName} className="w-5 h-5 object-contain rounded" />
+                ) : (
+                  <Store className="w-4 h-4 text-emerald-600" />
+                )}
+                <span>{settings.shopName || 'ShopSphere SuperShop'}</span>
               </div>
               <p className="text-[10px] text-slate-500 mt-0.5">
-                Physical Retail & Departmental Store
+                {settings.tagline || 'Physical Retail & Departmental Store'}
               </p>
               <p className="text-[10px] text-slate-500">
-                Plot 12, Main Road, Mirpur-10, Dhaka
+                {settings.address || 'Plot 12, Main Road, Mirpur-10, Dhaka'}
               </p>
               <p className="text-[10px] text-slate-500">
-                Hotline: +880 1700-000000
+                Hotline: {settings.phone || '+880 1700-000000'}
               </p>
 
               {sale.status === 'voided' && (
@@ -203,7 +209,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             {/* Receipt Footer */}
             <div className="text-center pt-3 text-[10px] text-slate-500 space-y-1">
               <p className="font-bold text-slate-700">
-                Thank you for shopping at ShopSphere!
+                {settings.receiptFooter || `Thank you for shopping at ${settings.shopName || 'ShopSphere'}!`}
               </p>
               <p>Items returnable within 24 hours with receipt</p>
               <div className="pt-1.5 font-mono tracking-widest text-[9px] text-slate-400">

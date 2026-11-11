@@ -7,6 +7,7 @@ export type AuditAction =
   | 'STAFF_STATUS_CHANGE'
   | 'PURCHASE_RECEIVED'
   | 'PROFILE_UPDATED'
+  | 'STORE_SETTINGS_UPDATED'
   | 'RESTOCK_REQUEST';
 
 export interface AuditLogDto {

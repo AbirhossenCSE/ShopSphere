@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import { api } from '../services/api';
 import { CategoryDto } from '@shopsphere/shared';
 import { 
@@ -43,6 +44,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenCategoryModal 
 }) => {
   const { user, isAuthenticated, isOwner, logout } = useAuth();
+  const { settings } = useStoreSettings();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -143,14 +145,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Top: Brand Header */}
         <div>
           <div className="h-16 px-6 border-b border-slate-100 flex items-center justify-between">
-            <Link to="/" onClick={onClose} className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20">
-                <Store className="w-6 h-6" />
+            <Link to="/" onClick={onClose} className="flex items-center space-x-3 overflow-hidden">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 overflow-hidden shrink-0">
+                {settings.logoUrl ? (
+                  <img
+                    src={settings.logoUrl}
+                    alt={settings.shopName}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      // Fallback if image fails to load
+                      (e.currentTarget as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <Store className="w-6 h-6" />
+                )}
               </div>
-              <div>
-                <span className="text-xl font-extrabold tracking-tight text-slate-900">ShopSphere</span>
-                <span className="text-[10px] font-bold uppercase ml-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">
-                  POS
+              <div className="min-w-0">
+                <span className="text-lg font-extrabold tracking-tight text-slate-900 truncate block">
+                  {settings.shopName || 'ShopSphere'}
+                </span>
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full inline-block truncate max-w-[140px]">
+                  {settings.tagline || 'POS'}
                 </span>
               </div>
             </Link>

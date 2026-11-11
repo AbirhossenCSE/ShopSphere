@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import { api } from '../services/api';
 import { Menu, CheckCircle2, AlertCircle, Activity } from 'lucide-react';
 
@@ -10,6 +11,7 @@ interface TopHeaderProps {
 
 export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
   const { user } = useAuth();
+  const { settings } = useStoreSettings();
   const location = useLocation();
   const [health, setHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -36,7 +38,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
     if (path.startsWith('/pos')) return 'POS Billing Counter';
     if (path.startsWith('/profile')) return 'User Profile & Security';
     if (path.startsWith('/login')) return 'Sign In';
-    return 'ShopSphere POS';
+    return `${settings.shopName || 'ShopSphere'} POS`;
   };
 
   return (
