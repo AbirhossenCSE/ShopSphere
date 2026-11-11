@@ -584,7 +584,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       to="/staff?tab=accounts"
                       onClick={onClose}
                       className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                        isStaffActive && currentStaffTab === 'accounts'
+                        location.pathname === '/staff' && currentStaffTab === 'accounts'
                           ? 'bg-emerald-50 text-emerald-700 font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                       }`}
@@ -598,13 +598,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       to="/staff?tab=performance"
                       onClick={onClose}
                       className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                        isStaffActive && currentStaffTab === 'performance'
+                        location.pathname === '/staff' && currentStaffTab === 'performance'
                           ? 'bg-emerald-50 text-emerald-700 font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                       }`}
                     >
                       <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Performance</span>
+                    </Link>
+
+                    {/* Sub 3: Sales & Return Audit */}
+                    <Link
+                      to="/staff/audit"
+                      onClick={onClose}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        location.pathname === '/staff/audit'
+                          ? 'bg-emerald-50 text-emerald-700 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Sales & Return Audit</span>
                     </Link>
                   </div>
                 )}

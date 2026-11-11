@@ -6,6 +6,7 @@ import { Product } from '../models/product.model';
 import { PurchaseOrder } from '../models/purchaseOrder.model';
 import { StockMovement } from '../models/stockMovement.model';
 import { ProductReturn } from '../models/productReturn.model';
+import { User } from '../models/user.model';
 
 // Helper to get start and end of a date
 function getDateRange(startDate?: string, endDate?: string) {
@@ -1136,6 +1137,282 @@ export async function getFinancialOverviewReport(
         totalSupplierReturnsCredit: Number(supplierReturnsCredit.toFixed(2)),
         currentInventoryCostValuation: Number(invData.inventoryCost.toFixed(2)),
         currentInventoryRetailValuation: Number(invData.inventoryRetail.toFixed(2)),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getStaffSalesReturnAudit(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { startDate, endDate, salesman } = req.query;
+
+    const dateFilter = getDateRange(startDate as string, endDate as string);
+    const saleMatchFilter: any = {
+      status: { $in: ['completed', 'partially_returned', 'voided'] },
+      ...dateFilter,
+    };
+
+    if (salesman && typeof salesman === 'string' && /^[0-9a-fA-F]{24}$/.test(salesman)) {
+      saleMatchFilter.salesman = new mongoose.Types.ObjectId(salesman);
+    }
+
+    // 1. Fetch all salesmen for reference
+    const salesmen = await User.find({ role: 'salesman' }).select('name phone email isActive');
+
+    // 2. Staff-level Overview Aggregation (Orders count, items sold, gross sales, return orders, refunded total)
+    const staffAgg = await Sale.aggregate([
+      { $match: saleMatchFilter },
+      {
+        $group: {
+          _id: '$salesman',
+          ordersCount: { $sum: 1 },
+          grossSales: { $sum: '$total' },
+          refundedTotal: { $sum: { $ifNull: ['$refundedAmount', 0] } },
+          returnedOrdersCount: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $gt: ['$refundedAmount', 0] },
+                    { $in: ['$status', ['partially_returned', 'voided']] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          itemsSoldQty: {
+            $sum: {
+              $reduce: {
+                input: '$items',
+                initialValue: 0,
+                in: { $add: ['$$value', '$$this.qty'] },
+              },
+            },
+          },
+          itemsReturnedQty: {
+            $sum: {
+              $reduce: {
+                input: '$items',
+                initialValue: 0,
+                in: { $add: ['$$value', { $ifNull: ['$$this.returnedQty', 0] }] },
+              },
+            },
+          },
+        },
+      },
+    ]);
+
+    const staffMap = new Map<string, any>();
+    staffAgg.forEach((item) => {
+      if (item._id) {
+        staffMap.set(item._id.toString(), item);
+      }
+    });
+
+    const staffSummary = salesmen.map((s: any) => {
+      const agg = staffMap.get(s._id.toString());
+      const ordersCount = agg ? agg.ordersCount : 0;
+      const grossSales = agg ? Number(agg.grossSales.toFixed(2)) : 0;
+      const refundedTotal = agg ? Number(agg.refundedTotal.toFixed(2)) : 0;
+      const returnedOrdersCount = agg ? agg.returnedOrdersCount : 0;
+      const itemsSoldQty = agg ? Number(agg.itemsSoldQty.toFixed(3)) : 0;
+      const itemsReturnedQty = agg ? Number(agg.itemsReturnedQty.toFixed(3)) : 0;
+      const netSales = Number((grossSales - refundedTotal).toFixed(2));
+      const orderReturnRate = ordersCount > 0 ? Number(((returnedOrdersCount / ordersCount) * 100).toFixed(1)) : 0;
+
+      return {
+        salesmanId: s._id.toString(),
+        salesmanName: s.name,
+        salesmanPhone: s.phone,
+        salesmanEmail: s.email,
+        isActive: s.isActive,
+        ordersCount,
+        itemsSoldQty,
+        grossSales,
+        returnedOrdersCount,
+        itemsReturnedQty,
+        refundedTotal,
+        netSales,
+        orderReturnRate,
+      };
+    });
+
+    // 3. Product-wise Sales & Returns Breakdown (What products each staff sold, and what got returned)
+    const productSalesAgg = await Sale.aggregate([
+      { $match: saleMatchFilter },
+      { $unwind: '$items' },
+      {
+        $lookup: {
+          from: 'products',
+          localField: 'items.product',
+          foreignField: '_id',
+          as: 'p',
+        },
+      },
+      { $unwind: { path: '$p', preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: 'categories',
+          localField: 'p.category',
+          foreignField: '_id',
+          as: 'cat',
+        },
+      },
+      { $unwind: { path: '$cat', preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'salesman',
+          foreignField: '_id',
+          as: 'staff',
+        },
+      },
+      { $unwind: { path: '$staff', preserveNullAndEmptyArrays: true } },
+      {
+        $group: {
+          _id: {
+            productId: '$items.product',
+            salesmanId: '$salesman',
+          },
+          productName: { $first: '$items.name' },
+          sku: { $first: '$items.sku' },
+          unit: { $first: '$items.unit' },
+          categoryName: { $first: '$cat.name' },
+          salesmanName: { $first: '$staff.name' },
+          salesmanId: { $first: '$salesman' },
+          qtySold: { $sum: '$items.qty' },
+          qtyReturned: { $sum: { $ifNull: ['$items.returnedQty', 0] } },
+          grossRevenue: { $sum: { $multiply: ['$items.qty', '$items.unitPrice'] } },
+          refundedAmount: {
+            $sum: {
+              $multiply: [
+                { $ifNull: ['$items.returnedQty', 0] },
+                '$items.unitPrice',
+              ],
+            },
+          },
+          timesOrdered: { $sum: 1 },
+        },
+      },
+      { $sort: { qtySold: -1 } },
+    ]);
+
+    const productBreakdown = productSalesAgg.map((item) => {
+      const qtySold = Number(item.qtySold.toFixed(3));
+      const qtyReturned = Number(item.qtyReturned.toFixed(3));
+      const netQty = Number(Math.max(0, qtySold - qtyReturned).toFixed(3));
+      const grossRevenue = Number(item.grossRevenue.toFixed(2));
+      const refundedAmount = Number(item.refundedAmount.toFixed(2));
+      const netRevenue = Number((grossRevenue - refundedAmount).toFixed(2));
+      const returnRate = qtySold > 0 ? Number(((qtyReturned / qtySold) * 100).toFixed(1)) : 0;
+
+      return {
+        productId: item._id.productId ? item._id.productId.toString() : '',
+        salesmanId: item.salesmanId ? item.salesmanId.toString() : '',
+        productName: item.productName || 'Unknown Product',
+        sku: item.sku || '',
+        unit: item.unit || 'pcs',
+        categoryName: item.categoryName || 'General',
+        salesmanName: item.salesmanName || 'Staff Cashier',
+        qtySold,
+        qtyReturned,
+        netQty,
+        grossRevenue,
+        refundedAmount,
+        netRevenue,
+        timesOrdered: item.timesOrdered,
+        returnRate,
+      };
+    });
+
+    // 4. Return Logs from Staff Orders (Lookup Customer Returns & matching sales)
+    const returnLogsMatch: any = {
+      returnType: 'customer_return',
+      ...dateFilter,
+    };
+
+    const returnLogs = await ProductReturn.find(returnLogsMatch)
+      .populate('handledBy', 'name role')
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    // Filter return logs by salesman if salesman parameter is passed
+    const invoiceNos = returnLogs.map((r) => r.invoiceNo).filter(Boolean);
+    const matchedSales = await Sale.find({ invoiceNo: { $in: invoiceNos } })
+      .select('invoiceNo salesman customerPhone')
+      .populate('salesman', 'name');
+
+    const saleByInvoice = new Map<string, any>();
+    matchedSales.forEach((s) => {
+      saleByInvoice.set(s.invoiceNo, s);
+    });
+
+    let returnDetails = returnLogs.map((r) => {
+      const originalSale = r.invoiceNo ? saleByInvoice.get(r.invoiceNo) : null;
+      const originalSalesmanName =
+        originalSale && originalSale.salesman ? (originalSale.salesman as any).name : 'Unknown';
+      const originalSalesmanId =
+        originalSale && originalSale.salesman ? (originalSale.salesman as any)._id.toString() : '';
+
+      return {
+        _id: r._id.toString(),
+        invoiceNo: r.invoiceNo || 'N/A',
+        productName: r.productName,
+        sku: r.sku,
+        unit: r.unit,
+        quantity: r.quantity,
+        unitPrice: r.unitPrice,
+        totalAmount: r.totalAmount,
+        reason: r.reason,
+        condition: r.condition || 'resellable',
+        restockedToInventory: r.restockedToInventory,
+        customerPhone: r.customerPhone || originalSale?.customerPhone || '',
+        originalSalesmanName,
+        originalSalesmanId,
+        handledByName: (r.handledBy as any)?.name || 'Admin',
+        returnDate: r.createdAt.toISOString(),
+      };
+    });
+
+    if (salesman && typeof salesman === 'string') {
+      returnDetails = returnDetails.filter((r) => r.originalSalesmanId === salesman);
+    }
+
+    // 5. Grand Totals Summary
+    const totalOrders = staffSummary.reduce((acc: number, s: any) => acc + s.ordersCount, 0);
+    const totalGrossSales = Number(staffSummary.reduce((acc: number, s: any) => acc + s.grossSales, 0).toFixed(2));
+    const totalRefundedAmount = Number(staffSummary.reduce((acc: number, s: any) => acc + s.refundedTotal, 0).toFixed(2));
+    const totalNetSales = Number((totalGrossSales - totalRefundedAmount).toFixed(2));
+    const totalReturnedOrders = staffSummary.reduce((acc: number, s: any) => acc + s.returnedOrdersCount, 0);
+    const totalProductsSoldQty = Number(staffSummary.reduce((acc: number, s: any) => acc + s.itemsSoldQty, 0).toFixed(3));
+    const totalProductsReturnedQty = Number(staffSummary.reduce((acc: number, s: any) => acc + s.itemsReturnedQty, 0).toFixed(3));
+    const overallOrderReturnRate = totalOrders > 0 ? Number(((totalReturnedOrders / totalOrders) * 100).toFixed(1)) : 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totals: {
+          totalOrders,
+          totalGrossSales,
+          totalRefundedAmount,
+          totalNetSales,
+          totalReturnedOrders,
+          totalProductsSoldQty,
+          totalProductsReturnedQty,
+          overallOrderReturnRate,
+        },
+        staffSummary,
+        productBreakdown,
+        returnDetails,
+        salesmenList: salesmen.map((s: any) => ({ _id: s._id.toString(), name: s.name })),
       },
     });
   } catch (error) {

@@ -15,6 +15,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProductFormPage } from './pages/ProductFormPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { StaffAuditPage } from './pages/StaffAuditPage';
 
 const AppLayout: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -93,6 +94,15 @@ const AppLayout: React.FC = () => {
               element={
                 <ProtectedRoute requiredRole="owner">
                   <StaffManagementPage />
+                </ProtectedRoute>
+              }
+            />
+            {/* Staff Sales & Return Audit (Owner only) */}
+            <Route
+              path="/staff/audit"
+              element={
+                <ProtectedRoute requiredRole="owner">
+                  <StaffAuditPage />
                 </ProtectedRoute>
               }
             />

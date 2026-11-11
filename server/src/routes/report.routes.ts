@@ -8,6 +8,7 @@ import {
   getStockAdditionsReport,
   getDamagesReport,
   getFinancialOverviewReport,
+  getStaffSalesReturnAudit,
 } from '../controllers/report.controller';
 import { requireAuth, requireOwner } from '../middleware/auth.middleware';
 
@@ -24,6 +25,7 @@ router.get('/product-profits', getProductProfitsReport);
 router.get('/stock-additions', getStockAdditionsReport);
 router.get('/damages', getDamagesReport);
 router.get('/financial-overview', getFinancialOverviewReport);
+router.get('/staff-audit', getStaffSalesReturnAudit);
 
 export default router;
 

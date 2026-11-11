@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { UserDto, SaleDto, CreateSalesmanInput, UpdateSalesmanInput } from '@shopsphere/shared';
@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 
 export const StaffManagementPage: React.FC = () => {
+  const navigate = useNavigate();
   const { toast, confirm } = useToast();
   const [searchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') as 'accounts' | 'performance') || 'accounts';
@@ -838,11 +839,11 @@ export const StaffManagementPage: React.FC = () => {
                           {/* Actions */}
                           <td className="px-5 py-4 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              {/* View Sales Receipts Button */}
+                              {/* View Sales & Return Audit Button */}
                               <button
-                                onClick={() => handleOpenSalesDrawer(salesman)}
+                                onClick={() => navigate(`/staff/audit?salesman=${salesman._id}`)}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold transition-colors shadow-sm"
-                                title="View Customer Bills & Receipts"
+                                title={`View Sales & Return Audit for ${salesman.name}`}
                               >
                                 <Eye className="w-3.5 h-3.5 text-emerald-600" />
                                 <span>View Sales</span>
