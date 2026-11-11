@@ -44,7 +44,7 @@ export async function getDashboardSummary(
       Sale.aggregate([
         {
           $match: {
-            status: 'completed',
+            status: { $in: ['completed', 'partially_returned'] },
             createdAt: { $gte: startOfToday, $lte: endOfToday },
           },
         },
@@ -87,7 +87,7 @@ export async function getDashboardSummary(
       Sale.aggregate([
         {
           $match: {
-            status: 'completed',
+            status: { $in: ['completed', 'partially_returned'] },
             createdAt: { $gte: startOfToday, $lte: endOfToday },
           },
         },
@@ -195,7 +195,7 @@ export async function getProfitLossReport(
     const { startDate, endDate, salesman } = req.query;
 
     const matchFilter: any = {
-      status: 'completed',
+      status: { $in: ['completed', 'partially_returned'] },
       ...getDateRange(startDate as string, endDate as string),
     };
 
@@ -311,7 +311,7 @@ export async function getBestSellersReport(
     const limit = Math.min(100, Math.max(1, parseInt(limitQuery as string) || 10));
 
     const matchFilter: any = {
-      status: 'completed',
+      status: { $in: ['completed', 'partially_returned'] },
       ...getDateRange(startDate as string, endDate as string),
     };
 
@@ -384,7 +384,7 @@ export async function getSlowMovingReport(
     const recentSalesByProduct = await Sale.aggregate([
       {
         $match: {
-          status: 'completed',
+          status: { $in: ['completed', 'partially_returned'] },
           createdAt: { $gte: cutoffDate },
         },
       },
@@ -464,7 +464,7 @@ export async function getProductProfitsReport(
     const { startDate, endDate, q, categoryId } = req.query;
 
     const matchFilter: any = {
-      status: 'completed',
+      status: { $in: ['completed', 'partially_returned'] },
       ...getDateRange(startDate as string, endDate as string),
     };
 
@@ -1010,7 +1010,7 @@ export async function getFinancialOverviewReport(
     const [salesAgg, inventoryAgg, damageAgg, returnsAgg, restockAgg] = await Promise.all([
       // Sales & Cost of Goods Sold
       Sale.aggregate([
-        { $match: { status: 'completed', ...dateFilter } },
+        { $match: { status: { $in: ['completed', 'partially_returned'] }, ...dateFilter } },
         { $unwind: '$items' },
         {
           $group: {

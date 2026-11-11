@@ -4,7 +4,8 @@ import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { Sale } from '../models/sale.model';
 import { Product } from '../models/product.model';
 import { StockMovement } from '../models/stockMovement.model';
-import { createSaleSchema, voidSaleSchema } from '../validators/sale.validator';
+import { ProductReturn } from '../models/productReturn.model';
+import { createSaleSchema, voidSaleSchema, processSaleReturnSchema } from '../validators/sale.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
 
@@ -462,6 +463,208 @@ export async function voidSale(
       success: true,
       message: `Sale ${sale.invoiceNo} voided successfully and items returned to inventory stock`,
       data: responseData,
+    });
+  } catch (error) {
+    await session.abortTransaction();
+    next(error);
+  } finally {
+    session.endSession();
+  }
+}
+
+export async function returnSaleItems(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const { id } = req.params;
+    const parsed = processSaleReturnSchema.parse(req.body);
+
+    const sale = await Sale.findById(id).session(session);
+    if (!sale) {
+      throw ApiError.notFound('Sale receipt not found');
+    }
+
+    if (sale.status === 'voided') {
+      throw ApiError.badRequest(`This sale was already voided/cancelled on ${sale.voidedAt?.toLocaleDateString()}`);
+    }
+
+    let totalRefundAmount = 0;
+    const processedReturns: any[] = [];
+
+    // Calculate discount ratio on sale for exact proportionate line refund
+    const discountRatio = sale.subtotal > 0 ? (sale.discount / sale.subtotal) : 0;
+
+    for (const returnItem of parsed.items) {
+      // Find matching item in sale
+      const saleItem = sale.items.find(
+        (it) => it.product.toString() === returnItem.productId
+      );
+
+      if (!saleItem) {
+        throw ApiError.badRequest(`Product was not found in invoice ${sale.invoiceNo}`);
+      }
+
+      const alreadyReturned = saleItem.returnedQty || 0;
+      const remainingReturnable = Number((saleItem.qty - alreadyReturned).toFixed(3));
+
+      if (returnItem.quantity > remainingReturnable + 0.0001) {
+        throw ApiError.badRequest(
+          `Cannot return ${returnItem.quantity} for "${saleItem.name}". Only ${remainingReturnable} remaining returnable.`
+        );
+      }
+
+      // Proportional unit price after sale discount
+      const effectiveUnitPrice = Number((saleItem.unitPrice * (1 - discountRatio)).toFixed(2));
+      const lineRefund = Number((effectiveUnitPrice * returnItem.quantity).toFixed(2));
+      totalRefundAmount = Number((totalRefundAmount + lineRefund).toFixed(2));
+
+      // Update returnedQty on sale item
+      saleItem.returnedQty = Number((alreadyReturned + returnItem.quantity).toFixed(3));
+
+      // Check condition and restock
+      const condition = returnItem.condition || 'resellable';
+      const shouldRestock = condition === 'resellable' && returnItem.restockToInventory !== false;
+      let restockedToInventory = false;
+
+      const product = await Product.findById(returnItem.productId).session(session);
+
+      if (shouldRestock && product) {
+        product.stock = Number((product.stock + returnItem.quantity).toFixed(3));
+        await product.save({ session });
+        restockedToInventory = true;
+
+        await StockMovement.create(
+          [
+            {
+              product: product._id,
+              type: 'adjustment',
+              qtyChange: returnItem.quantity,
+              balanceAfter: product.stock,
+              refId: sale.invoiceNo,
+              reason: `Customer return restocked: ${saleItem.name} (${returnItem.reason || parsed.reason})`,
+              user: req.user!._id,
+            },
+          ],
+          { session }
+        );
+      } else if (product && condition !== 'resellable') {
+        // Damaged / Expired return: log stock movement noting damaged return without adding to active stock
+        await StockMovement.create(
+          [
+            {
+              product: product._id,
+              type: 'adjustment',
+              qtyChange: 0,
+              balanceAfter: product.stock,
+              refId: sale.invoiceNo,
+              reason: `Customer return (${condition}): ${saleItem.name} (${returnItem.reason || parsed.reason}) - NOT restocked`,
+              user: req.user!._id,
+            },
+          ],
+          { session }
+        );
+      }
+
+      // Create ProductReturn record for the Reports system (Returns & Expiry tab)
+      const [productReturnDoc] = await ProductReturn.create(
+        [
+          {
+            returnType: 'customer_return',
+            product: saleItem.product,
+            productName: saleItem.name,
+            sku: saleItem.sku,
+            unit: saleItem.unit,
+            quantity: returnItem.quantity,
+            unitPrice: effectiveUnitPrice,
+            totalAmount: lineRefund,
+            invoiceNo: sale.invoiceNo,
+            customerPhone: sale.customerPhone,
+            reason: returnItem.reason || parsed.reason,
+            condition,
+            restockedToInventory,
+            handledBy: req.user!._id,
+          },
+        ],
+        { session }
+      );
+
+      // Add to sale returnsHistory
+      if (!sale.returnsHistory) sale.returnsHistory = [];
+      sale.returnsHistory.push({
+        returnDocId: productReturnDoc._id,
+        productId: saleItem.product as any,
+        productName: saleItem.name,
+        qty: returnItem.quantity,
+        unitPrice: effectiveUnitPrice,
+        refundAmount: lineRefund,
+        reason: returnItem.reason || parsed.reason,
+        condition,
+        restockedToInventory,
+        returnedAt: new Date(),
+        handledBy: req.user!._id as any,
+      });
+
+      processedReturns.push({
+        name: saleItem.name,
+        sku: saleItem.sku,
+        qty: returnItem.quantity,
+        refund: lineRefund,
+        restocked: restockedToInventory,
+      });
+    }
+
+    // Update sale refundedAmount
+    sale.refundedAmount = Number(((sale.refundedAmount || 0) + totalRefundAmount).toFixed(2));
+
+    // Check if ALL items in the sale are now fully returned
+    const allItemsFullyReturned = sale.items.every(
+      (it) => (it.returnedQty || 0) >= it.qty - 0.0001
+    );
+
+    if (allItemsFullyReturned) {
+      sale.status = 'voided';
+      sale.voidReason = `All items returned: ${parsed.reason}`;
+      sale.voidedAt = new Date();
+      sale.voidedBy = req.user!._id as any;
+    } else {
+      sale.status = 'partially_returned';
+    }
+
+    await sale.save({ session });
+
+    // Log Audit
+    await logAudit({
+      user: req.user!._id,
+      action: allItemsFullyReturned ? 'SALE_VOIDED' : 'STOCK_ADJUSTMENT',
+      entity: 'Sale',
+      entityId: sale._id.toString(),
+      details: `Customer return on invoice ${sale.invoiceNo} (Refund: ৳${totalRefundAmount.toFixed(2)}). Items: ${processedReturns.map((r) => `${r.name} x${r.qty}`).join(', ')}. Reason: ${parsed.reason}`,
+      session,
+    });
+
+    await session.commitTransaction();
+
+    const populated = await Sale.findById(sale._id)
+      .populate('salesman', 'name phone role')
+      .populate('voidedBy', 'name');
+
+    const responseData = sanitizeSaleForRole(populated, req.user!.role === 'owner');
+
+    res.status(200).json({
+      success: true,
+      message: `Return processed successfully! Refund payable to customer: ৳${totalRefundAmount.toFixed(2)}`,
+      data: {
+        sale: responseData,
+        refundAmount: totalRefundAmount,
+        refundMethod: parsed.refundMethod || sale.paymentMethod,
+        returnedItems: processedReturns,
+        isFullyVoided: allItemsFullyReturned,
+      },
     });
   } catch (error) {
     await session.abortTransaction();

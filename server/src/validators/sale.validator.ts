@@ -57,3 +57,26 @@ export const voidSaleSchema = z.object({
     .max(255, 'Void reason cannot exceed 255 characters'),
 });
 
+export const processSaleReturnSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z
+          .string({ required_error: 'Product ID is required' })
+          .regex(/^[0-9a-fA-F]{24}$/, 'Invalid Product ID format'),
+        quantity: z
+          .number({ required_error: 'Return quantity is required' })
+          .min(0.001, 'Return quantity must be greater than 0'),
+        reason: z.string().optional(),
+        condition: z.enum(['resellable', 'damaged', 'expired']).optional().default('resellable'),
+        restockToInventory: z.boolean().optional().default(true),
+      })
+    )
+    .min(1, 'At least one item must be selected for return'),
+  reason: z
+    .string({ required_error: 'Return reason is required' })
+    .trim()
+    .min(2, 'Return reason must be at least 2 characters long'),
+  refundMethod: z.enum(['cash', 'card', 'bkash', 'nagad']).optional(),
+});
+

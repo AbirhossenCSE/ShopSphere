@@ -54,13 +54,13 @@ export async function getSalesmen(
     const salesAgg = await Sale.aggregate([
       {
         $match: {
-          status: 'completed',
+          status: { $in: ['completed', 'partially_returned'] },
         },
       },
       {
         $group: {
           _id: '$salesman',
-          totalSalesAmount: { $sum: '$total' },
+          totalSalesAmount: { $sum: { $subtract: ['$total', { $ifNull: ['$refundedAmount', 0] }] } },
           customersHandled: { $sum: 1 },
           todaySalesAmount: {
             $sum: {
@@ -71,7 +71,7 @@ export async function getSalesmen(
                     { $lte: ['$createdAt', endOfToday] },
                   ],
                 },
-                '$total',
+                { $subtract: ['$total', { $ifNull: ['$refundedAmount', 0] }] },
                 0,
               ],
             },
@@ -105,7 +105,7 @@ export async function getSalesmen(
                   : periodEnd
                   ? { $lte: ['$createdAt', periodEnd] }
                   : true,
-                '$total',
+                { $subtract: ['$total', { $ifNull: ['$refundedAmount', 0] }] },
                 0,
               ],
             },

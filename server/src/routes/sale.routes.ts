@@ -5,6 +5,7 @@ import {
   getSaleById,
   getSaleByInvoice,
   voidSale,
+  returnSaleItems,
 } from '../controllers/sale.controller';
 import { requireAuth, requireOwner } from '../middleware/auth.middleware';
 
@@ -18,7 +19,10 @@ router.get('/', getSales);
 router.get('/invoice/:invoiceNo', getSaleByInvoice);
 router.get('/:id', getSaleById);
 
-// Voiding a sale is restricted to Owner only
+// Return individual or multiple items from sale
+router.post('/:id/return', returnSaleItems);
+
+// Voiding a sale entirely is restricted to Owner only
 router.post('/:id/void', requireOwner, voidSale);
 
 export default router;

@@ -3,7 +3,7 @@ import { ProductDto } from './product';
 
 export type PaymentMethod = 'cash' | 'card' | 'bkash' | 'nagad';
 
-export type SaleStatus = 'completed' | 'voided';
+export type SaleStatus = 'completed' | 'partially_returned' | 'voided';
 
 export interface SaleItemSnapshot {
   product: ProductDto | string;
@@ -14,6 +14,21 @@ export interface SaleItemSnapshot {
   unitPrice: number; // Selling price at sale time
   unitCost: number; // Purchase cost at sale time (used for real profit calculation)
   subtotal: number;
+  returnedQty?: number; // Quantity already returned by customer
+}
+
+export interface SaleReturnHistoryItem {
+  returnDocId?: string;
+  productId: string;
+  productName: string;
+  qty: number;
+  unitPrice: number;
+  refundAmount: number;
+  reason: string;
+  condition?: 'resellable' | 'damaged' | 'expired';
+  restockedToInventory: boolean;
+  returnedAt: string;
+  handledBy?: UserDto | string;
 }
 
 export interface SaleDto {
@@ -28,6 +43,8 @@ export interface SaleDto {
   discountType?: 'flat' | 'percent';
   discountValue?: number;
   total: number;
+  refundedAmount?: number;
+  returnsHistory?: SaleReturnHistoryItem[];
   paymentMethod: PaymentMethod;
   paidAmount: number;
   changeAmount: number;
@@ -53,6 +70,20 @@ export interface CreateSaleInput {
   discountValue?: number;
   paymentMethod: PaymentMethod;
   paidAmount: number;
+}
+
+export interface ProcessSaleReturnItemInput {
+  productId: string;
+  quantity: number;
+  reason?: string;
+  condition?: 'resellable' | 'damaged' | 'expired';
+  restockToInventory?: boolean;
+}
+
+export interface ProcessSaleReturnInput {
+  items: ProcessSaleReturnItemInput[];
+  reason: string;
+  refundMethod?: PaymentMethod;
 }
 
 export interface VoidSaleInput {

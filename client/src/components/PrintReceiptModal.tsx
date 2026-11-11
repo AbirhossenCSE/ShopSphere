@@ -91,6 +91,17 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               <p className="text-[10px] text-slate-500">
                 Hotline: +880 1700-000000
               </p>
+
+              {sale.status === 'voided' && (
+                <div className="my-1.5 p-1 text-center bg-rose-50 border border-rose-300 text-rose-700 font-black text-[11px] uppercase tracking-widest rounded">
+                  *** VOIDED / CANCELLED ***
+                </div>
+              )}
+              {sale.status === 'partially_returned' && (
+                <div className="my-1.5 p-1 text-center bg-amber-50 border border-amber-300 text-amber-800 font-black text-[10px] uppercase tracking-wider rounded">
+                  * PARTIALLY RETURNED *
+                </div>
+              )}
             </div>
 
             {/* Receipt Metadata */}
@@ -128,7 +139,14 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               <div className="space-y-2">
                 {sale.items.map((item, index) => (
                   <div key={index} className="text-[11px]">
-                    <div className="font-bold text-slate-800 break-words">{item.name}</div>
+                    <div className="font-bold text-slate-800 break-words flex items-center justify-between">
+                      <span>{item.name}</span>
+                      {item.returnedQty && item.returnedQty > 0 ? (
+                        <span className="text-[9px] font-bold text-rose-600">
+                          (Ret: {item.returnedQty} {item.unit})
+                        </span>
+                      ) : null}
+                    </div>
                     <div className="flex justify-between text-slate-500 text-[10px] pl-1 pt-0.5">
                       <span>
                         {item.qty} {item.unit} x ৳{item.unitPrice.toFixed(2)}
@@ -160,6 +178,18 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 <span>GRAND TOTAL:</span>
                 <span>৳{sale.total.toFixed(2)}</span>
               </div>
+              {sale.refundedAmount && sale.refundedAmount > 0 ? (
+                <div className="flex justify-between text-rose-600 font-bold">
+                  <span>Refunded (Returns):</span>
+                  <span>-৳{sale.refundedAmount.toFixed(2)}</span>
+                </div>
+              ) : null}
+              {sale.refundedAmount && sale.refundedAmount > 0 ? (
+                <div className="flex justify-between text-emerald-800 font-black border-t border-dashed border-slate-200 pt-1">
+                  <span>NET TOTAL:</span>
+                  <span>৳{(sale.total - sale.refundedAmount).toFixed(2)}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between font-normal text-slate-600 pt-1">
                 <span>Tendered ({sale.paymentMethod}):</span>
                 <span>৳{sale.paidAmount.toFixed(2)}</span>

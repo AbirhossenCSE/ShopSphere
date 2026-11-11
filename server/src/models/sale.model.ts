@@ -10,6 +10,21 @@ export interface ISaleItemSnapshot {
   unitPrice: number; // Snapshot of selling price at sale time
   unitCost: number; // Snapshot of purchase price at sale time (used for real profit calculation)
   subtotal: number;
+  returnedQty?: number;
+}
+
+export interface ISaleReturnHistory {
+  returnDocId?: Types.ObjectId;
+  productId: Types.ObjectId;
+  productName: string;
+  qty: number;
+  unitPrice: number;
+  refundAmount: number;
+  reason: string;
+  condition?: string;
+  restockedToInventory: boolean;
+  returnedAt: Date;
+  handledBy?: Types.ObjectId;
 }
 
 export interface ISale extends Document {
@@ -23,6 +38,8 @@ export interface ISale extends Document {
   discountType?: 'flat' | 'percent';
   discountValue?: number;
   total: number;
+  refundedAmount?: number;
+  returnsHistory?: ISaleReturnHistory[];
   paymentMethod: PaymentMethod;
   paidAmount: number;
   changeAmount: number;
@@ -76,6 +93,11 @@ const saleItemSnapshotSchema = new Schema<ISaleItemSnapshot>(
       type: Number,
       required: [true, 'Line subtotal is required'],
       min: [0, 'Subtotal cannot be negative'],
+    },
+    returnedQty: {
+      type: Number,
+      default: 0,
+      min: [0, 'Returned quantity cannot be negative'],
     },
   },
   { _id: false }
@@ -156,9 +178,29 @@ const saleSchema = new Schema<ISale>(
       default: 0,
       min: [0, 'Change amount cannot be negative'],
     },
+    refundedAmount: {
+      type: Number,
+      default: 0,
+      min: [0, 'Refunded amount cannot be negative'],
+    },
+    returnsHistory: [
+      {
+        returnDocId: { type: Schema.Types.ObjectId, ref: 'ProductReturn' },
+        productId: { type: Schema.Types.ObjectId, ref: 'Product' },
+        productName: String,
+        qty: Number,
+        unitPrice: Number,
+        refundAmount: Number,
+        reason: String,
+        condition: String,
+        restockedToInventory: Boolean,
+        returnedAt: { type: Date, default: Date.now },
+        handledBy: { type: Schema.Types.ObjectId, ref: 'User' },
+      },
+    ],
     status: {
       type: String,
-      enum: ['completed', 'voided'],
+      enum: ['completed', 'partially_returned', 'voided'],
       default: 'completed',
       index: true,
     },
