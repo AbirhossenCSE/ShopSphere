@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useStoreSettings, THEME_PRESETS } from '../context/StoreSettingsContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageToggle } from '../components/LanguageToggle';
 import { api } from '../services/api';
 import { UserDto } from '@shopsphere/shared';
 import {
@@ -34,6 +36,7 @@ import {
   RotateCcw,
   Crown,
   CheckCircle,
+  Globe,
   X
 } from 'lucide-react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
@@ -49,6 +52,7 @@ function hexToRgba(hex: string, alpha: number): string {
 export const ProfilePage: React.FC = () => {
   const { user, isOwner, updateUser, logout } = useAuth();
   const { settings, updateSettings, activePalette } = useStoreSettings();
+  const { t } = useLanguage();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -384,7 +388,7 @@ export const ProfilePage: React.FC = () => {
           }`}
         >
           <User className="w-4 h-4" />
-          <span>Personal Profile & Password</span>
+          <span>{t.profile.personalTab}</span>
         </button>
 
         {/* Tab 2: Shop Settings & Branding (OWNER ONLY) */}
@@ -401,9 +405,9 @@ export const ProfilePage: React.FC = () => {
             }`}
           >
             <Store className="w-4 h-4 text-emerald-600" />
-            <span>Shop Identity & Website Theme</span>
+            <span>{t.profile.shopTab}</span>
             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-xs">
-              Owner Only
+              {t.nav.ownerOnly}
             </span>
           </button>
         )}
@@ -902,7 +906,7 @@ export const ProfilePage: React.FC = () => {
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                       <Lock className="w-3.5 h-3.5 text-slate-400" />
-                      System Role (Locked)
+                      {t.profile.systemRole}
                     </label>
                     <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-sm font-semibold cursor-not-allowed">
                       <span className="capitalize">{user?.role}</span>
@@ -911,6 +915,20 @@ export const ProfilePage: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400">Role permissions are centrally controlled.</p>
+                  </div>
+
+                  {/* Language Preference */}
+                  <div className="space-y-1.5 sm:col-span-2 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{t.common.language} (English / বাংলা)</span>
+                      </label>
+                      <p className="text-[11px] text-slate-400">
+                        Select your preferred interface language across dashboard and POS counter.
+                      </p>
+                    </div>
+                    <LanguageToggle />
                   </div>
                 </div>
 

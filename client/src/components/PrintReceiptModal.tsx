@@ -2,6 +2,7 @@ import React from 'react';
 import { SaleDto } from '@shopsphere/shared';
 import { Printer, CheckCircle2, ArrowRight, X, Store } from 'lucide-react';
 import { useStoreSettings } from '../context/StoreSettingsContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface PrintReceiptModalProps {
   sale: SaleDto;
@@ -15,6 +16,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
   onNewSale,
 }) => {
   const { settings } = useStoreSettings();
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const handlePrint = () => {
     window.print();
   };
@@ -100,12 +102,12 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
 
               {sale.status === 'voided' && (
                 <div className="my-1.5 p-1 text-center bg-rose-50 border border-rose-300 text-rose-700 font-black text-[11px] uppercase tracking-widest rounded">
-                  *** VOIDED / CANCELLED ***
+                  {t.receipt.voidedLabel}
                 </div>
               )}
               {sale.status === 'partially_returned' && (
                 <div className="my-1.5 p-1 text-center bg-amber-50 border border-amber-300 text-amber-800 font-black text-[10px] uppercase tracking-wider rounded">
-                  * PARTIALLY RETURNED *
+                  {t.receipt.partiallyReturnedLabel}
                 </div>
               )}
             </div>
@@ -113,25 +115,25 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             {/* Receipt Metadata */}
             <div className="py-2.5 border-b border-dashed border-slate-300 text-[11px] space-y-1">
               <div className="flex justify-between">
-                <span className="text-slate-500">Invoice:</span>
+                <span className="text-slate-500">{t.receipt.invoice}:</span>
                 <span className="font-bold">{sale.invoiceNo}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Date & Time:</span>
+                <span className="text-slate-500">{t.receipt.dateTime}:</span>
                 <span>{formattedDate}, {formattedTime}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Cashier:</span>
+                <span className="text-slate-500">{t.receipt.servedBy}:</span>
                 <span className="font-semibold">{cashierName}</span>
               </div>
               {sale.customerPhone && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Customer Mobile:</span>
+                  <span className="text-slate-500">{t.common.phone}:</span>
                   <span className="font-semibold text-slate-800">{sale.customerPhone}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">Payment:</span>
+                <span className="text-slate-500">{t.pos.paymentMethod}:</span>
                 <span className="uppercase font-bold text-emerald-700">{sale.paymentMethod}</span>
               </div>
             </div>
@@ -169,40 +171,40 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             {/* Bill Summary */}
             <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1.5 font-bold">
               <div className="flex justify-between font-normal text-slate-600">
-                <span>Subtotal:</span>
-                <span>৳{sale.subtotal.toFixed(2)}</span>
+                <span>{t.receipt.subtotal}:</span>
+                <span>{formatCurrency(sale.subtotal)}</span>
               </div>
               {sale.discount > 0 && (
                 <div className="flex justify-between text-emerald-700">
                   <span>
-                    Discount {sale.discountType === 'percent' && sale.discountValue ? `(${sale.discountValue}%)` : ''}:
+                    {t.receipt.discount} {sale.discountType === 'percent' && sale.discountValue ? `(${sale.discountValue}%)` : ''}:
                   </span>
-                  <span>-৳{sale.discount.toFixed(2)}</span>
+                  <span>-{formatCurrency(sale.discount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm font-black pt-1.5 border-t border-slate-200 text-slate-900">
-                <span>GRAND TOTAL:</span>
-                <span>৳{sale.total.toFixed(2)}</span>
+                <span>{t.receipt.total}:</span>
+                <span>{formatCurrency(sale.total)}</span>
               </div>
               {sale.refundedAmount && sale.refundedAmount > 0 ? (
                 <div className="flex justify-between text-rose-600 font-bold">
-                  <span>Refunded (Returns):</span>
-                  <span>-৳{sale.refundedAmount.toFixed(2)}</span>
+                  <span>Refunded:</span>
+                  <span>-{formatCurrency(sale.refundedAmount)}</span>
                 </div>
               ) : null}
               {sale.refundedAmount && sale.refundedAmount > 0 ? (
                 <div className="flex justify-between text-emerald-800 font-black border-t border-dashed border-slate-200 pt-1">
-                  <span>NET TOTAL:</span>
-                  <span>৳{(sale.total - sale.refundedAmount).toFixed(2)}</span>
+                  <span>{t.receipt.netPayable}:</span>
+                  <span>{formatCurrency(sale.total - sale.refundedAmount)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between font-normal text-slate-600 pt-1">
-                <span>Tendered ({sale.paymentMethod}):</span>
-                <span>৳{sale.paidAmount.toFixed(2)}</span>
+                <span>{t.receipt.paid} ({sale.paymentMethod}):</span>
+                <span>{formatCurrency(sale.paidAmount)}</span>
               </div>
               <div className="flex justify-between text-emerald-800 font-extrabold">
-                <span>Change Given:</span>
-                <span>৳{sale.changeAmount.toFixed(2)}</span>
+                <span>{t.receipt.change}:</span>
+                <span>{formatCurrency(sale.changeAmount)}</span>
               </div>
             </div>
 
@@ -211,7 +213,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               <p className="font-bold text-slate-700">
                 {settings.receiptFooter || `Thank you for shopping at ${settings.shopName || 'ShopSphere'}!`}
               </p>
-              <p>Items returnable within 24 hours with receipt</p>
+              <p>{t.receipt.returnPolicy}</p>
               <div className="pt-1.5 font-mono tracking-widest text-[9px] text-slate-400">
                 * {sale.invoiceNo} *
               </div>
@@ -227,7 +229,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow-sm transition-all"
           >
             <Printer className="w-4 h-4" />
-            <span>Print Receipt</span>
+            <span>{t.receipt.printThermal}</span>
           </button>
 
           <button
@@ -235,7 +237,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             onClick={onNewSale}
             className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-all"
           >
-            <span>Next Customer</span>
+            <span>{t.receipt.newSale}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

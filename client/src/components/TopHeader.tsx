@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageToggle } from './LanguageToggle';
 import { api } from '../services/api';
 import { Menu, CheckCircle2, AlertCircle, Activity } from 'lucide-react';
 
@@ -12,6 +14,7 @@ interface TopHeaderProps {
 export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
   const { user } = useAuth();
   const { settings } = useStoreSettings();
+  const { t } = useLanguage();
   const location = useLocation();
   const [health, setHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -25,19 +28,21 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
 
   const getPageTitle = () => {
     const path = location.pathname;
-    if (path === '/') return 'Store Overview';
-    if (path === '/products/new') return 'Add Master Product';
-    if (path.startsWith('/products/') && path.endsWith('/edit')) return 'Edit Product Details';
-    if (path.startsWith('/products')) return 'Products & Inventory';
+    if (path === '/') return t.topHeader.overview;
+    if (path === '/products/new') return t.topHeader.productsNew;
+    if (path.startsWith('/products/') && path.endsWith('/edit')) return t.topHeader.productsEdit;
+    if (path.startsWith('/products')) return t.topHeader.products;
     if (path.startsWith('/suppliers')) {
       const search = new URLSearchParams(location.search);
-      if (search.get('tab') === 'suppliers') return 'Suppliers Directory';
-      return 'Purchase Orders & Restock';
+      if (search.get('tab') === 'suppliers') return t.topHeader.suppliers;
+      return t.topHeader.purchaseOrders;
     }
-    if (path.startsWith('/staff')) return 'Staff & Salesmen Management';
-    if (path.startsWith('/pos')) return 'POS Billing Counter';
-    if (path.startsWith('/profile')) return 'User Profile & Security';
-    if (path.startsWith('/login')) return 'Sign In';
+    if (path === '/staff/audit') return t.topHeader.staffAudit;
+    if (path.startsWith('/staff')) return t.topHeader.staff;
+    if (path.startsWith('/pos')) return t.topHeader.pos;
+    if (path.startsWith('/reports')) return t.topHeader.reports;
+    if (path.startsWith('/profile')) return t.topHeader.profile;
+    if (path.startsWith('/login')) return t.topHeader.login;
     return `${settings.shopName || 'ShopSphere'} POS`;
   };
 
@@ -78,6 +83,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
             <span className="sm:hidden">Offline</span>
           </span>
         )}
+
+        {/* Language Switcher */}
+        <LanguageToggle />
 
         {/* Quick User Profile Pill */}
         {user && (

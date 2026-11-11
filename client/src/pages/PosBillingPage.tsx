@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ProductDto,
   CategoryDto,
@@ -49,6 +50,7 @@ interface CartItem {
 export const PosBillingPage: React.FC = () => {
   const { user, isOwner } = useAuth();
   const { toast } = useToast();
+  const { t, formatCurrency, formatNumber } = useLanguage();
 
   // Catalog State
   const [products, setProducts] = useState<ProductDto[]>([]);
@@ -462,10 +464,10 @@ export const PosBillingPage: React.FC = () => {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
           >
             <History className="w-3.5 h-3.5 text-slate-500" />
-            <span>Recent Receipts</span>
+            <span>{t.pos.recentReceipts}</span>
             {recentSales.length > 0 && (
               <span className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-black">
-                {recentSales.length}
+                {formatNumber(recentSales.length)}
               </span>
             )}
           </button>
@@ -503,7 +505,7 @@ export const PosBillingPage: React.FC = () => {
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Scan Barcode / SKU or type product name... (Press Enter to Add)"
+                placeholder={t.pos.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
@@ -523,7 +525,7 @@ export const PosBillingPage: React.FC = () => {
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                All Products ({products.length})
+                {t.nav.allProducts} ({formatNumber(products.length)})
               </button>
               {categories.map((cat) => (
                 <button
@@ -641,7 +643,7 @@ export const PosBillingPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <Receipt className="w-4 h-4 text-emerald-600" />
               <h3 className="font-extrabold text-sm text-slate-900">
-                Customer Bill ({cart.length} item{cart.length !== 1 ? 's' : ''})
+                {t.pos.currentCart} ({formatNumber(cart.length)} {t.common.items})
               </h3>
             </div>
             {cart.length > 0 && (
@@ -652,7 +654,7 @@ export const PosBillingPage: React.FC = () => {
                 title="Clear entire cart"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear</span>
+                <span>{t.pos.clearCart}</span>
               </button>
             )}
           </div>
@@ -667,7 +669,7 @@ export const PosBillingPage: React.FC = () => {
                 type="tel"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="Customer Mobile No. (Optional)"
+                placeholder={t.pos.customerPhonePlaceholder}
                 className="w-full bg-white border border-slate-200 rounded-lg pl-2.5 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium transition-all"
               />
               {customerPhone && (
@@ -766,14 +768,14 @@ export const PosBillingPage: React.FC = () => {
             {/* Bill Summary Rows */}
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-slate-600 font-semibold">
-                <span>Subtotal:</span>
-                <span>৳{subtotal.toFixed(2)}</span>
+                <span>{t.pos.subtotal}:</span>
+                <span>{formatCurrency(subtotal)}</span>
               </div>
 
               {/* Discount Input with Dual Mode (% or Flat ৳) */}
               <div className="flex items-center justify-between text-slate-700 font-semibold gap-2">
                 <div className="flex items-center gap-2">
-                  <span>Discount:</span>
+                  <span>{t.common.discount}:</span>
                   <div className="inline-flex items-center bg-slate-200/80 p-0.5 rounded-lg text-[10px] font-bold">
                     <button
                       type="button"
@@ -823,7 +825,7 @@ export const PosBillingPage: React.FC = () => {
                   />
                   {discountType === 'percent' && discountValue > 0 && (
                     <span className="text-[11px] text-emerald-700 font-bold whitespace-nowrap">
-                      (-৳{effectiveDiscount.toFixed(2)})
+                      (-{formatCurrency(effectiveDiscount)})
                     </span>
                   )}
                 </div>
@@ -832,10 +834,10 @@ export const PosBillingPage: React.FC = () => {
               {/* Grand Total Display */}
               <div className="flex justify-between items-center pt-1.5 border-t border-slate-200">
                 <span className="text-sm font-black text-slate-900 uppercase">
-                  Grand Total:
+                  {t.pos.grandTotal}:
                 </span>
                 <span className="text-2xl font-black text-emerald-800 tracking-tight">
-                  ৳{grandTotal.toFixed(2)}
+                  {formatCurrency(grandTotal)}
                 </span>
               </div>
             </div>
@@ -843,7 +845,7 @@ export const PosBillingPage: React.FC = () => {
             {/* Payment Method Selector */}
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Payment Method
+                {t.pos.paymentMethod}
               </label>
               <div className="grid grid-cols-4 gap-1.5">
                 <button
@@ -856,7 +858,7 @@ export const PosBillingPage: React.FC = () => {
                   }`}
                 >
                   <DollarSign className="w-3.5 h-3.5" />
-                  <span>Cash</span>
+                  <span>{t.pos.cash}</span>
                 </button>
 
                 <button
@@ -869,7 +871,7 @@ export const PosBillingPage: React.FC = () => {
                   }`}
                 >
                   <CreditCard className="w-3.5 h-3.5" />
-                  <span>Card</span>
+                  <span>{t.pos.card}</span>
                 </button>
 
                 <button
@@ -905,7 +907,7 @@ export const PosBillingPage: React.FC = () => {
               <div className="space-y-2 pt-1 border-t border-slate-200">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-700">
-                    Cash Tendered (৳):
+                    {t.pos.paidAmount} (৳):
                   </label>
                   <div className="relative w-36">
                     <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
@@ -930,7 +932,7 @@ export const PosBillingPage: React.FC = () => {
                     onClick={() => setPaidAmount(grandTotal)}
                     className="text-[10px] font-bold bg-white hover:bg-slate-200 border border-slate-200 px-2 py-0.5 rounded-lg text-slate-700"
                   >
-                    Exact (৳{grandTotal})
+                    Exact ({formatCurrency(grandTotal)})
                   </button>
                   {[50, 100, 500, 1000].map((denom) => (
                     <button
@@ -939,7 +941,7 @@ export const PosBillingPage: React.FC = () => {
                       onClick={() => setPaidAmount((prev) => prev + denom)}
                       className="text-[10px] font-bold bg-white hover:bg-slate-200 border border-slate-200 px-1.5 py-0.5 rounded-lg text-slate-700"
                     >
-                      +{denom}
+                      +{formatNumber(denom)}
                     </button>
                   ))}
                 </div>
@@ -956,13 +958,13 @@ export const PosBillingPage: React.FC = () => {
                 >
                   <span>
                     {isPaidSufficient
-                      ? 'Change Due to Return:'
+                      ? `${t.pos.changeDue}:`
                       : paidAmount > 0
-                      ? 'Short / Balance Due:'
-                      : 'Awaiting Cash:'}
+                      ? `${t.common.due}:`
+                      : `${t.pos.paidAmount}:`}
                   </span>
                   <span className="text-base font-black">
-                    ৳{isPaidSufficient ? changeAmount.toFixed(2) : (grandTotal - paidAmount).toFixed(2)}
+                    {formatCurrency(isPaidSufficient ? changeAmount : grandTotal - paidAmount)}
                   </span>
                 </div>
               </div>
@@ -978,8 +980,8 @@ export const PosBillingPage: React.FC = () => {
               <Printer className="w-4 h-4" />
               <span>
                 {isProcessing
-                  ? 'Processing Sale...'
-                  : `Charge ৳${grandTotal.toFixed(2)} & Print (F9)`}
+                  ? t.common.loading
+                  : `${t.pos.completeSale} (${formatCurrency(grandTotal)}) [F9]`}
               </span>
             </button>
           </div>

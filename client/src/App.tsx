@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { StoreSettingsProvider } from './context/StoreSettingsContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -162,9 +163,11 @@ export const App: React.FC = () => {
     <AuthProvider>
       <ToastProvider>
         <StoreSettingsProvider>
-          <BrowserRouter>
-            <AppLayout />
-          </BrowserRouter>
+          <LanguageProvider>
+            <BrowserRouter>
+              <AppLayout />
+            </BrowserRouter>
+          </LanguageProvider>
         </StoreSettingsProvider>
       </ToastProvider>
     </AuthProvider>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStoreSettings } from '../context/StoreSettingsContext';
+import { useLanguage } from '../context/LanguageContext';
 import { api } from '../services/api';
 import { CategoryDto } from '@shopsphere/shared';
 import { 
@@ -45,6 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user, isAuthenticated, isOwner, logout } = useAuth();
   const { settings } = useStoreSettings();
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -192,7 +194,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             >
               <LayoutDashboard className="w-4 h-4 text-slate-400" />
-              <span>Overview</span>
+              <span>{t.nav.overview}</span>
             </Link>
 
             {/* 2. Products & Inventory (COLLAPSIBLE MAIN MENU) */}
@@ -210,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <Boxes className="w-4 h-4 text-emerald-600" />
-                    <span>Products & Stock</span>
+                    <span>{t.nav.productsInventory}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {lowStockCount > 0 && isOwner && (
@@ -240,7 +242,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <Package className="w-3.5 h-3.5" />
-                      <span>Product Catalog</span>
+                      <span>{t.nav.allProducts}</span>
                     </Link>
 
                     {/* Sub 2: Add New Product (Owner only) */}
@@ -255,7 +257,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         }`}
                       >
                         <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Add Product</span>
+                        <span>{t.nav.addNewProduct}</span>
                       </Link>
                     )}
 
@@ -271,7 +273,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <div className="flex items-center gap-2.5">
                         <ClipboardList className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Restock Requests</span>
+                        <span>{t.nav.restockRequests}</span>
                       </div>
                       {pendingRestockCount > 0 && (
                         <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
@@ -293,7 +295,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       >
                         <div className="flex items-center gap-2.5">
                           <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                          <span>Low Stock Alerts</span>
+                          <span>{t.nav.lowStockAlerts}</span>
                         </div>
                         {lowStockCount > 0 && (
                           <span className="bg-amber-200 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
@@ -315,7 +317,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         }`}
                       >
                         <History className="w-3.5 h-3.5 text-blue-500" />
-                        <span>Stock Ledger</span>
+                        <span>{t.nav.priceHistory}</span>
                       </Link>
                     )}
 
@@ -327,7 +329,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors group"
                       >
                         <div className="flex items-center gap-1.5">
-                          <span>Categories</span>
+                          <span>{t.nav.categories}</span>
                           {categories.length > 0 && (
                             <span className="text-[9px] font-bold bg-slate-100 text-slate-500 px-1.5 py-0.2 rounded-full">
                               {categories.length}
@@ -396,7 +398,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <Truck className="w-4 h-4 text-emerald-600" />
-                    <span>Suppliers & Restock</span>
+                    <span>{t.nav.suppliersRestock}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {pendingPoCount > 0 && (
@@ -427,7 +429,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <div className="flex items-center gap-2.5">
                         <Boxes className="w-3.5 h-3.5" />
-                        <span>Purchase Orders</span>
+                        <span>{t.nav.purchaseOrders}</span>
                       </div>
                       {pendingPoCount > 0 && (
                         <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
@@ -448,7 +450,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <div className="flex items-center gap-2.5">
                         <Building2 className="w-3.5 h-3.5" />
-                        <span>Suppliers Directory</span>
+                        <span>{t.nav.suppliersDirectory}</span>
                       </div>
                       {supplierCount > 0 && (
                         <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
@@ -476,7 +478,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <BarChart3 className="w-4 h-4 text-emerald-600" />
-                    <span>Reports & Analytics</span>
+                    <span>{t.nav.reportsAnalytics}</span>
                   </div>
                   <div>
                     {isReportsMenuOpen ? (
@@ -501,7 +503,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Sales & Product Profits</span>
+                      <span>{t.nav.salesProfits}</span>
                     </Link>
 
                     {/* Sub 2: Stock In & Purchases */}
@@ -515,7 +517,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <Truck className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Stock In & Purchases</span>
+                      <span>{t.nav.stockPurchases}</span>
                     </Link>
 
                     {/* Sub 3: Damages & Losses */}
@@ -529,7 +531,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Damages & Losses</span>
+                      <span>{t.nav.damagesLosses}</span>
                     </Link>
 
                     {/* Sub 4: Returns & Expiry */}
@@ -543,7 +545,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Returns & Expiry</span>
+                      <span>{t.nav.returnsExpiry}</span>
                     </Link>
                   </div>
                 )}
@@ -562,7 +564,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }`}
               >
                 <ShoppingCart className="w-4 h-4 text-slate-400" />
-                <span>POS Billing</span>
+                <span>{t.nav.posBilling}</span>
               </Link>
             )}
 
@@ -581,7 +583,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="flex items-center gap-3">
                     <Users className="w-4 h-4 text-emerald-600" />
-                    <span>Staff Management</span>
+                    <span>{t.nav.staffManagement}</span>
                   </div>
                   <div>
                     {isStaffMenuOpen ? (
@@ -606,7 +608,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <UserCheck className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Account Manage</span>
+                      <span>{t.nav.accountManage}</span>
                     </Link>
 
                     {/* Sub 2: Performance */}
@@ -620,7 +622,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Performance</span>
+                      <span>{t.nav.performance}</span>
                     </Link>
 
                     {/* Sub 3: Sales & Return Audit */}
@@ -634,7 +636,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Sales & Return Audit</span>
+                      <span>{t.nav.salesReturnAudit}</span>
                     </Link>
                   </div>
                 )}
@@ -653,7 +655,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }`}
               >
                 <UserCircle className="w-4 h-4 text-slate-400" />
-                <span>My Profile</span>
+                <span>{t.nav.profile}</span>
               </Link>
             )}
           </nav>
@@ -692,7 +694,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
+                <span>{t.nav.signOut}</span>
               </button>
             </div>
           ) : (
@@ -701,7 +703,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onClose}
               className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition-all"
             >
-              <span>Sign In to POS</span>
+              <span>{t.topHeader.login}</span>
             </Link>
           )}
         </div>
