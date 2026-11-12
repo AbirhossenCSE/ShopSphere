@@ -33,6 +33,8 @@ export const bn: Translations = {
     allTime: 'সর্বমোট সময়',
     print: 'রশিদ প্রিন্ট করুন',
     download: 'ডাউনলোড',
+    exportCsv: 'CSV ডাউনলোড',
+    exportCsvTooltip: 'এক্সেলের জন্য এই রিপোর্টটি সিএসভি (CSV) ফাইল হিসেবে ডাউনলোড করুন',
     clear: 'ক্লিয়ার করুন',
     reset: 'রিসেট',
     view: 'দেখুন',

@@ -43,10 +43,14 @@ import {
   Tag,
   ShieldCheck,
   Percent,
+  Download,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { exportToCSV } from '../utils/exportCsv';
 
 export const ReportsPage: React.FC = () => {
   const { toast, confirm } = useToast();
+  const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get('tab') || 'profits';
 
@@ -445,15 +449,419 @@ export const ReportsPage: React.FC = () => {
     }
   };
 
+  // Action 1: Export Full Business Report (Top Button)
+  const handleExportFullReport = () => {
+    const dateSuffix = `${startDate || 'all'}_to_${endDate || 'today'}`;
+
+    if (currentTab === 'profits') {
+      const allItems = profitsData?.items || [];
+      if (!allItems.length) {
+        toast.error('No profit records available to export for this period');
+        return;
+      }
+      exportToCSV(
+        `ShopSphere_Full_Business_Sales_Report_${dateSuffix}.csv`,
+        [
+          'Product Name',
+          'SKU',
+          'Category',
+          'Units Sold',
+          'Unit',
+          'Selling Price (BDT)',
+          'Cost Price (BDT)',
+          'Total Revenue (BDT)',
+          'Total Cost (BDT)',
+          'Gross Profit (BDT)',
+          'Profit Margin (%)',
+        ],
+        allItems.map((item) => [
+          item.name,
+          item.sku,
+          item.categoryName || '-',
+          item.unitsSold,
+          item.unit,
+          item.sellingPrice.toFixed(2),
+          item.purchaseCost.toFixed(2),
+          item.totalRevenue.toFixed(2),
+          item.totalCost.toFixed(2),
+          item.grossProfit.toFixed(2),
+          `${item.profitMarginPercent}%`,
+        ])
+      );
+      toast.success(
+        language === 'bn'
+          ? 'সার্বিক সেলস ও আর্থিক রিপোর্ট CSV ডাউনলোড হয়েছে'
+          : 'Full business sales report downloaded successfully'
+      );
+    } else {
+      handleExportCurrentReport();
+    }
+  };
+
+  // Action 2: Export Filtered Products (Filter Bar Button)
+  const handleExportFilteredReport = () => {
+    const dateSuffix = `${startDate || 'all'}_to_${endDate || 'today'}`;
+    const activeCatObj = categories.find((c) => c._id === categoryFilter);
+    const catLabel = activeCatObj ? activeCatObj.name.replace(/[^a-zA-Z0-9_-]/g, '_') : 'all_categories';
+
+    if (!filteredProfitItems.length) {
+      toast.error('No filtered products available to export');
+      return;
+    }
+
+    exportToCSV(
+      `ShopSphere_Filtered_Sales_${catLabel}_${dateSuffix}.csv`,
+      [
+        'Product Name',
+        'SKU',
+        'Category',
+        'Units Sold',
+        'Unit',
+        'Selling Price (BDT)',
+        'Cost Price (BDT)',
+        'Total Revenue (BDT)',
+        'Total Cost (BDT)',
+        'Gross Profit (BDT)',
+        'Profit Margin (%)',
+      ],
+      filteredProfitItems.map((item) => [
+        item.name,
+        item.sku,
+        item.categoryName || '-',
+        item.unitsSold,
+        item.unit,
+        item.sellingPrice.toFixed(2),
+        item.purchaseCost.toFixed(2),
+        item.totalRevenue.toFixed(2),
+        item.totalCost.toFixed(2),
+        item.grossProfit.toFixed(2),
+        `${item.profitMarginPercent}%`,
+      ])
+    );
+    toast.success(
+      language === 'bn'
+        ? `ফিল্টার করা ${filteredProfitItems.length}টি পণ্যের তালিকা ডাউনলোড হয়েছে`
+        : `Filtered ${filteredProfitItems.length} products report downloaded`
+    );
+  };
+
+  // Action 3: Export Ledger Table (Table Header Button)
+  const handleExportTableReport = () => {
+    const dateSuffix = `${startDate || 'all'}_to_${endDate || 'today'}`;
+
+    if (!filteredProfitItems.length) {
+      toast.error('No table data to export');
+      return;
+    }
+
+    exportToCSV(
+      `ShopSphere_Product_Profit_Ledger_${dateSuffix}.csv`,
+      [
+        'SL',
+        'Product Name',
+        'SKU',
+        'Category',
+        'Units Sold',
+        'Unit',
+        'Selling Price (BDT)',
+        'Cost Price (BDT)',
+        'Total Revenue (BDT)',
+        'Total Cost (BDT)',
+        'Gross Profit (BDT)',
+        'Profit Margin (%)',
+      ],
+      filteredProfitItems.map((item, idx) => [
+        idx + 1,
+        item.name,
+        item.sku,
+        item.categoryName || '-',
+        item.unitsSold,
+        item.unit,
+        item.sellingPrice.toFixed(2),
+        item.purchaseCost.toFixed(2),
+        item.totalRevenue.toFixed(2),
+        item.totalCost.toFixed(2),
+        item.grossProfit.toFixed(2),
+        `${item.profitMarginPercent}%`,
+      ])
+    );
+    toast.success(
+      language === 'bn'
+        ? 'লেজার টেবিলের তালিকা CSV ফাইলে ডাউনলোড হয়েছে'
+        : 'Ledger table downloaded successfully'
+    );
+  };
+
+  // Action: Export Active Report Data as CSV
+  const handleExportCurrentReport = () => {
+    const dateSuffix = `${startDate || 'all'}_to_${endDate || 'today'}`;
+
+    if (currentTab === 'profits') {
+      if (!filteredProfitItems.length) {
+        toast.error('No profit records available to export for this period');
+        return;
+      }
+      exportToCSV(
+        `ShopSphere_Sales_Profit_Report_${dateSuffix}.csv`,
+        [
+          'Product Name',
+          'SKU',
+          'Category',
+          'Units Sold',
+          'Unit',
+          'Selling Price (BDT)',
+          'Cost Price (BDT)',
+          'Total Revenue (BDT)',
+          'Total Cost (BDT)',
+          'Gross Profit (BDT)',
+          'Profit Margin (%)',
+        ],
+        filteredProfitItems.map((item) => [
+          item.name,
+          item.sku,
+          item.categoryName || '-',
+          item.unitsSold,
+          item.unit,
+          item.sellingPrice.toFixed(2),
+          item.purchaseCost.toFixed(2),
+          item.totalRevenue.toFixed(2),
+          item.totalCost.toFixed(2),
+          item.grossProfit.toFixed(2),
+          `${item.profitMarginPercent}%`,
+        ])
+      );
+      toast.success('Sales & Profit CSV report downloaded successfully');
+    } else if (currentTab === 'purchases') {
+      if (purchasesSubTab === 'summary') {
+        if (!filteredProductSummaries.length) {
+          toast.error('No stock additions summary records to export');
+          return;
+        }
+        exportToCSV(
+          `ShopSphere_Stock_Additions_Summary_${dateSuffix}.csv`,
+          [
+            'Product Name',
+            'SKU',
+            'Category',
+            'Total Added Qty',
+            'Unit',
+            'Unit Cost (BDT)',
+            'Total Value Added (BDT)',
+            'Restock Qty',
+            'Manual Added Qty',
+          ],
+          filteredProductSummaries.map((p) => [
+            p.productName,
+            p.sku,
+            p.categoryName || '-',
+            p.totalQtyAdded,
+            p.unit,
+            p.unitCost.toFixed(2),
+            p.totalCostAdded.toFixed(2),
+            p.restockQty,
+            p.manualAdjustmentQty,
+          ])
+        );
+        toast.success('Stock Additions Summary CSV downloaded successfully');
+      } else if (purchasesSubTab === 'restocks') {
+        if (!filteredStockAdditions.length) {
+          toast.error('No purchase order restock records to export');
+          return;
+        }
+        exportToCSV(
+          `ShopSphere_Purchase_Orders_Restocks_${dateSuffix}.csv`,
+          [
+            'Product Name',
+            'SKU',
+            'Supplier',
+            'Ref / PO Number',
+            'Date',
+            'Added Qty',
+            'Unit Cost (BDT)',
+            'Total Cost (BDT)',
+          ],
+          filteredStockAdditions.map((it) => [
+            it.productName,
+            it.sku,
+            it.supplierName || '-',
+            it.refId || '-',
+            new Date(it.date).toLocaleDateString(),
+            it.qtyAdded,
+            it.unitCost.toFixed(2),
+            it.totalCost.toFixed(2),
+          ])
+        );
+        toast.success('Purchase Orders CSV downloaded successfully');
+      } else if (purchasesSubTab === 'new_products') {
+        if (!filteredNewProducts.length) {
+          toast.error('No new products added in this period to export');
+          return;
+        }
+        exportToCSV(
+          `ShopSphere_New_Products_Catalog_${dateSuffix}.csv`,
+          [
+            'Product Name',
+            'SKU',
+            'Category',
+            'Initial Stock',
+            'Cost Price (BDT)',
+            'Selling Price (BDT)',
+            'Total Initial Cost (BDT)',
+            'Created Date',
+          ],
+          filteredNewProducts.map((p) => [
+            p.name,
+            p.sku,
+            p.categoryName || '-',
+            p.initialStock,
+            p.purchasePrice.toFixed(2),
+            p.sellingPrice.toFixed(2),
+            p.totalInitialCost.toFixed(2),
+            new Date(p.createdAt).toLocaleDateString(),
+          ])
+        );
+        toast.success('New Products Catalog CSV downloaded successfully');
+      } else {
+        if (!filteredManualAdjustments.length) {
+          toast.error('No manual stock adjustments to export');
+          return;
+        }
+        exportToCSV(
+          `ShopSphere_Manual_Stock_Adjustments_${dateSuffix}.csv`,
+          [
+            'Product Name',
+            'SKU',
+            'Added Qty',
+            'Unit Cost (BDT)',
+            'Total Value (BDT)',
+            'Reason',
+            'User',
+            'Date',
+          ],
+          filteredManualAdjustments.map((m) => [
+            m.productName,
+            m.sku,
+            m.qtyAdded,
+            m.unitCost.toFixed(2),
+            m.totalCost.toFixed(2),
+            m.reason || '-',
+            m.user || '-',
+            new Date(m.date).toLocaleDateString(),
+          ])
+        );
+        toast.success('Manual Stock Adjustments CSV downloaded successfully');
+      }
+    } else if (currentTab === 'damages') {
+      if (!filteredDamages.length) {
+        toast.error('No damage records to export');
+        return;
+      }
+      exportToCSV(
+        `ShopSphere_Stock_Damages_Loss_${dateSuffix}.csv`,
+        [
+          'Product Name',
+          'SKU',
+          'Qty Lost',
+          'Unit Cost (BDT)',
+          'Total Loss (BDT)',
+          'Reason',
+          'Reported Date',
+          'Reported By',
+        ],
+        filteredDamages.map((d) => [
+          d.productName,
+          d.sku,
+          d.qtyLost,
+          d.unitCost.toFixed(2),
+          d.totalLoss.toFixed(2),
+          d.reason,
+          new Date(d.date).toLocaleDateString(),
+          d.userName || 'Store Manager',
+        ])
+      );
+      toast.success('Stock Damages CSV downloaded successfully');
+    } else if (currentTab === 'returns') {
+      if (returnsSubTab === 'customer') {
+        if (!filteredCustomerReturns.length) {
+          toast.error('No customer return records to export');
+          return;
+        }
+        exportToCSV(
+          `ShopSphere_Customer_Returns_${dateSuffix}.csv`,
+          [
+            'Invoice No',
+            'Return Date',
+            'Product Name',
+            'SKU',
+            'Quantity',
+            'Unit Price (BDT)',
+            'Refunded Total (BDT)',
+            'Reason',
+            'Condition',
+            'Restocked',
+            'Customer Phone',
+          ],
+          filteredCustomerReturns.map((r) => [
+            r.invoiceNo || '-',
+            new Date(r.createdAt).toLocaleDateString(),
+            r.productName,
+            r.sku,
+            r.quantity,
+            r.unitPrice.toFixed(2),
+            r.totalAmount.toFixed(2),
+            r.reason || '-',
+            r.condition || '-',
+            r.restockedToInventory ? 'Yes' : 'No',
+            r.customerPhone || '-',
+          ])
+        );
+        toast.success('Customer Returns CSV downloaded successfully');
+      } else {
+        if (!filteredSupplierReturns.length) {
+          toast.error('No supplier return records to export');
+          return;
+        }
+        exportToCSV(
+          `ShopSphere_Supplier_Returns_${dateSuffix}.csv`,
+          [
+            'Product Name',
+            'SKU',
+            'Supplier',
+            'Batch No',
+            'Expiry Date',
+            'Quantity',
+            'Unit Cost (BDT)',
+            'Total Value (BDT)',
+            'Reason',
+            'Date',
+          ],
+          filteredSupplierReturns.map((r) => [
+            r.productName,
+            r.sku,
+            r.supplierName || '-',
+            r.batchNo || '-',
+            r.expiryDate ? new Date(r.expiryDate).toLocaleDateString() : '-',
+            r.quantity,
+            r.unitPrice.toFixed(2),
+            r.totalAmount.toFixed(2),
+            r.reason || '-',
+            new Date(r.createdAt).toLocaleDateString(),
+          ])
+        );
+        toast.success('Supplier Returns CSV downloaded successfully');
+      }
+    }
+  };
+
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
       {/* ========================================================================= */}
       {/* 1. TOP HEADER & DATE RANGE FILTER BAR                                     */}
       {/* ========================================================================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-sm shrink-0">
               <BarChart3 className="w-6 h-6" />
             </div>
             <div>
@@ -467,49 +875,61 @@ export const ReportsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Date Filter Pills */}
-        <div className="flex items-center flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
-          {(['today', '7days', 'month', 'all'] as const).map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => handlePresetChange(preset)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                datePreset === preset
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              {preset === 'today' && 'Today'}
-              {preset === '7days' && 'Last 7 Days'}
-              {preset === 'month' && 'This Month'}
-              {preset === 'all' && 'All Time'}
-            </button>
-          ))}
+        {/* Date Filter Pills & Export Action */}
+        <div className="flex items-center gap-2 self-start xl:self-auto overflow-x-auto max-w-full pb-1 xl:pb-0 shrink-0">
+          <div className="inline-flex items-center whitespace-nowrap gap-1 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs shrink-0">
+            {(['today', '7days', 'month', 'all'] as const).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => handlePresetChange(preset)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                  datePreset === preset
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                {preset === 'today' && 'Today'}
+                {preset === '7days' && 'Last 7 Days'}
+                {preset === 'month' && 'This Month'}
+                {preset === 'all' && 'All Time'}
+              </button>
+            ))}
 
-          {/* Custom Date Pickers */}
-          <div className="flex items-center gap-1 pl-2 border-l border-slate-200">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setDatePreset('custom');
-                setStartDate(e.target.value);
-              }}
-              className="text-xs bg-slate-50 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 font-medium focus:outline-none"
-            />
-            <span className="text-slate-400 text-xs">to</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setDatePreset('custom');
-                setEndDate(e.target.value);
-              }}
-              className="text-xs bg-slate-50 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 font-medium focus:outline-none"
-            />
+            {/* Custom Date Pickers */}
+            <div className="inline-flex items-center gap-1 pl-2 border-l border-slate-200 shrink-0">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setDatePreset('custom');
+                  setStartDate(e.target.value);
+                }}
+                className="text-xs bg-slate-50 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 font-medium focus:outline-none"
+              />
+              <span className="text-slate-400 text-xs">to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setDatePreset('custom');
+                  setEndDate(e.target.value);
+                }}
+                className="text-xs bg-slate-50 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 font-medium focus:outline-none"
+              />
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleExportFullReport}
+            className="px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            title={language === 'bn' ? 'সার্বিক সেলস ও আর্থিক রিপোর্ট CSV ডাউনলোড (সকল পণ্য ও মোট লাভ-ক্ষতি)' : 'Export Full Business Sales & Financial Report (All products)'}
+          >
+            <Download className="w-4 h-4" />
+            <span>{language === 'bn' ? 'সার্বিক রিপোর্ট CSV' : 'Export Full Report'}</span>
+          </button>
         </div>
       </div>
 
@@ -622,6 +1042,16 @@ export const ReportsPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+
+              <button
+                type="button"
+                onClick={handleExportFilteredReport}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title={language === 'bn' ? 'সার্চ ও ফিল্টার করা পণ্যের তালিকা CSV ডাউনলোড' : 'Export Filtered & Searched Products List (CSV)'}
+              >
+                <Download className="w-4 h-4" />
+                <span>{language === 'bn' ? 'ফিল্টার্ড তালিকা CSV' : 'Export Filtered'}</span>
+              </button>
             </div>
           </div>
 
@@ -631,9 +1061,20 @@ export const ReportsPage: React.FC = () => {
               <span className="font-extrabold text-xs text-slate-700 uppercase tracking-wider">
                 Product Sales & Profit Ledger ({filteredProfitItems.length} Products Sold)
               </span>
-              <span className="text-xs text-slate-500">
-                Sorted by highest gross profit
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-500 hidden sm:inline">
+                  Sorted by highest gross profit
+                </span>
+                <button
+                  type="button"
+                  onClick={handleExportTableReport}
+                  className="px-2.5 py-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200 flex items-center gap-1 cursor-pointer transition-colors"
+                  title={language === 'bn' ? 'নিচের লেজার টেবিলের সিরিয়ালসহ সম্পূর্ণ ডেটা CSV ডাউনলোড' : 'Export this Ledger Table Data (CSV)'}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{language === 'bn' ? 'টেবিল লেজার CSV' : 'Table Ledger CSV'}</span>
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">

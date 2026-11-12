@@ -31,6 +31,8 @@ export const en = {
     allTime: 'All Time',
     print: 'Print Receipt',
     download: 'Download',
+    exportCsv: 'Export CSV',
+    exportCsvTooltip: 'Download this report as a CSV file for Excel',
     clear: 'Clear',
     reset: 'Reset',
     view: 'View',

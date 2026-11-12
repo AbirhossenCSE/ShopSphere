@@ -25,8 +25,12 @@ import {
   XCircle,
   X,
   Eye,
-  FileText
+  FileText,
+  Download,
 } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
+import { exportToCSV } from '../utils/exportCsv';
 
 interface StaffSummaryItem {
   salesmanId: string;
@@ -99,6 +103,8 @@ interface StaffAuditData {
 }
 
 export const StaffAuditPage: React.FC = () => {
+  const { toast } = useToast();
+  const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const salesmanFromUrl = searchParams.get('salesman') || 'all';
 
@@ -270,6 +276,132 @@ export const StaffAuditPage: React.FC = () => {
     return data?.salesmenList?.find((s) => s._id === selectedSalesman);
   }, [selectedSalesman, data?.salesmenList]);
 
+  const handleExportCsv = () => {
+    const periodSuffix = periodFilter;
+    const salesmanName = currentSalesmanObj
+      ? currentSalesmanObj.name.replace(/[^a-zA-Z0-9_-]/g, '_')
+      : 'all_salesmen';
+
+    if (activeViewTab === 'products') {
+      if (!filteredProducts.length) {
+        toast.error('No product sales breakdown records to export');
+        return;
+      }
+      exportToCSV(
+        `ShopSphere_Staff_Product_Sales_${salesmanName}_${periodSuffix}.csv`,
+        [
+          'Salesman Name',
+          'Product Name',
+          'SKU',
+          'Category',
+          'Qty Sold',
+          'Qty Returned',
+          'Net Qty',
+          'Unit',
+          'Gross Revenue (BDT)',
+          'Refunded Amount (BDT)',
+          'Net Revenue (BDT)',
+          'Times Ordered',
+          'Return Rate (%)',
+        ],
+        filteredProducts.map((p) => [
+          p.salesmanName,
+          p.productName,
+          p.sku,
+          p.categoryName || '-',
+          p.qtySold,
+          p.qtyReturned,
+          p.netQty,
+          p.unit,
+          p.grossRevenue.toFixed(2),
+          p.refundedAmount.toFixed(2),
+          p.netRevenue.toFixed(2),
+          p.timesOrdered,
+          `${p.returnRate}%`,
+        ])
+      );
+      toast.success('Staff Product Sales CSV downloaded successfully');
+    } else if (activeViewTab === 'returns') {
+      if (!filteredReturns.length) {
+        toast.error('No return audit records to export');
+        return;
+      }
+      exportToCSV(
+        `ShopSphere_Staff_Return_Audit_${salesmanName}_${periodSuffix}.csv`,
+        [
+          'Invoice No',
+          'Return Date',
+          'Product Name',
+          'SKU',
+          'Unit',
+          'Quantity',
+          'Unit Price (BDT)',
+          'Refund Total (BDT)',
+          'Reason',
+          'Condition',
+          'Restocked to Inventory',
+          'Customer Phone',
+          'Original Salesman',
+          'Handled By',
+        ],
+        filteredReturns.map((r) => [
+          r.invoiceNo || '-',
+          new Date(r.returnDate).toLocaleDateString(),
+          r.productName,
+          r.sku,
+          r.unit,
+          r.quantity,
+          r.unitPrice.toFixed(2),
+          r.totalAmount.toFixed(2),
+          r.reason || '-',
+          r.condition || '-',
+          r.restockedToInventory ? 'Yes' : 'No',
+          r.customerPhone || '-',
+          r.originalSalesmanName,
+          r.handledByName,
+        ])
+      );
+      toast.success('Return Audit CSV downloaded successfully');
+    } else {
+      if (!data?.staffSummary?.length) {
+        toast.error('No staff summary records to export');
+        return;
+      }
+      exportToCSV(
+        `ShopSphere_Staff_Accuracy_Comparison_${periodSuffix}.csv`,
+        [
+          'Salesman Name',
+          'Phone',
+          'Email',
+          'Status',
+          'Total Orders Handled',
+          'Units Sold Qty',
+          'Gross Sales (BDT)',
+          'Returned Orders Count',
+          'Units Returned Qty',
+          'Refunded Total (BDT)',
+          'Net Sales (BDT)',
+          'Order Return Rate (%)',
+        ],
+        data.staffSummary.map((s) => [
+          s.salesmanName,
+          s.salesmanPhone || '-',
+          s.salesmanEmail || '-',
+          s.isActive ? 'Active' : 'Inactive',
+          s.ordersCount,
+          s.itemsSoldQty,
+          s.grossSales.toFixed(2),
+          s.returnedOrdersCount,
+          s.itemsReturnedQty,
+          s.refundedTotal.toFixed(2),
+          s.netSales.toFixed(2),
+          `${s.orderReturnRate}%`,
+        ])
+      );
+      toast.success('Staff Accuracy & Comparison CSV downloaded successfully');
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Page Header */}
@@ -358,6 +490,17 @@ export const StaffAuditPage: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {/* Export CSV Action */}
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            title={t.common.exportCsvTooltip}
+          >
+            <Download className="w-4 h-4" />
+            <span>{t.common.exportCsv}</span>
+          </button>
         </div>
       </div>
 
@@ -543,15 +686,26 @@ export const StaffAuditPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search product, SKU, salesman..."
-                className="w-full pl-9 pr-4 py-1.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search product, SKU, salesman..."
+                  className="w-full pl-9 pr-4 py-1.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title={t.common.exportCsvTooltip}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{t.common.exportCsv}</span>
+              </button>
             </div>
           </div>
 
@@ -684,15 +838,26 @@ export const StaffAuditPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={returnSearch}
-                onChange={(e) => setReturnSearch(e.target.value)}
-                placeholder="Search by invoice, product, salesman, reason..."
-                className="w-full pl-9 pr-4 py-1.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
-              />
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={returnSearch}
+                  onChange={(e) => setReturnSearch(e.target.value)}
+                  placeholder="Search by invoice, product, salesman, reason..."
+                  className="w-full pl-9 pr-4 py-1.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title={t.common.exportCsvTooltip}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{t.common.exportCsv}</span>
+              </button>
             </div>
           </div>
 
@@ -807,13 +972,24 @@ export const StaffAuditPage: React.FC = () => {
       {/* ========================================================================= */}
       {activeViewTab === 'staff' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden space-y-3">
-          <div className="p-4 border-b border-slate-100">
-            <h3 className="font-extrabold text-sm text-slate-900">
-              Staff Sales Accuracy & Return Ranking Comparison
-            </h3>
-            <p className="text-xs text-slate-400">
-              Evaluation of each salesman's order volume, items sold, returns rate, and net retention
-            </p>
+          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-extrabold text-sm text-slate-900">
+                Staff Sales Accuracy & Return Ranking Comparison
+              </h3>
+              <p className="text-xs text-slate-400">
+                Evaluation of each salesman's order volume, items sold, returns rate, and net retention
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="self-start sm:self-auto px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title={t.common.exportCsvTooltip}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{t.common.exportCsv}</span>
+            </button>
           </div>
 
           {loading ? (
