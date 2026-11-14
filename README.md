@@ -4,9 +4,28 @@
 [![Node.js](https://img.shields.io/badge/Backend-Node.js%20%7C%20Express-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/Language-TypeScript%205-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![MongoDB](https://img.shields.io/badge/Database-MongoDB%20%7C%20Mongoose-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Vercel Client](https://img.shields.io/badge/Vercel-Live%20Client-000000?logo=vercel&logoColor=white)](https://client-superswart.vercel.app)
+[![Vercel Server](https://img.shields.io/badge/Vercel-Live%20Server-000000?logo=vercel&logoColor=white)](https://shopsphere-server-orpin.vercel.app)
 [![License](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
 
 **ShopSphere** is a modern, production-grade Point of Sale (POS), real-time inventory ledger, automated restock procurement, financial audit, and multi-counter staff management system designed specifically for supershops, grocery marts, and retail departmental stores.
+
+---
+
+## 🌐 Live Deployments & Demo
+
+Both Frontend and Backend are deployed as separate high-availability projects on **Vercel** with a managed **MongoDB Atlas** cloud database:
+
+| Service | Environment | Live URL | Description |
+| :--- | :--- | :--- | :--- |
+| **Frontend Application** | Production (Vercel) | [https://client-superswart.vercel.app](https://client-superswart.vercel.app) | React 18 + Vite SPA, responsive POS & analytics |
+| **Backend REST API** | Production (Vercel) | [https://shopsphere-server-orpin.vercel.app](https://shopsphere-server-orpin.vercel.app) | Serverless Express REST API connected to MongoDB Atlas |
+| **API Health Status** | Production | [https://shopsphere-server-orpin.vercel.app/api/health](https://shopsphere-server-orpin.vercel.app/api/health) | Live serverless health monitor and database state |
+
+### 🔑 Live Demo Credentials
+- **Role:** Store Owner (Full Admin & Financial Access)
+- **Email / Login ID:** `owner@shopsphere.com`
+- **Password:** `owner123456`
 
 ---
 
@@ -58,6 +77,11 @@
 - **Returns & Expiry:**
   - Customer return analysis and vendor returns for expired or defective goods.
 - **Timeframe Filtering:** Instant aggregation by `Today`, `Last 7 Days`, `This Month`, or custom date ranges.
+- **Instant CSV Data Exports:**
+  - **Summary Financial Audit CSV:** Executive summary of sales, cost of goods, net margins, purchases, and total losses.
+  - **Category Breakdown CSV:** Revenue, units sold, and profit margins aggregated per category.
+  - **Product Sales & Profit Ledger CSV:** Granular row-by-row SKU analysis sorted by highest gross profit.
+  - **Procurement & Loss CSVs:** Stock addition invoices and damaged/returned items export.
 
 ---
 
@@ -77,7 +101,13 @@
 
 ---
 
-### 📈 6. Executive Overview Dashboard
+### 🎨 6. Store Branding & Logo Upload
+- **Custom Supermarket Logo:** Upload store logo images directly or configure custom store names.
+- **Dynamic Receipt & Header Display:** The uploaded logo seamlessly appears in the application navigation header and on printed thermal POS receipts.
+
+---
+
+### 📈 7. Executive Overview Dashboard
 - **Live Sales & Profit Area Charts:** Real-time revenue vs. net gross profit trends with interactive tooltips.
 - **Shift Performance KPIs:** Today's revenue, net profit margin, stock value, and cash flow summary.
 - **Top Performing Counter Salesman:** Live leader recognition with sales volume and trophy badge.
@@ -99,6 +129,7 @@ ShopSphere/
 │   └── package.json
 │
 ├── server/                     # Backend REST API (Node.js, Express, TypeScript)
+│   ├── api/                    # Vercel Serverless Function entry point (index.ts)
 │   ├── src/
 │   │   ├── config/             # Environment & database connection
 │   │   ├── controllers/        # Business logic (Sale, Product, PO, Report, User)
@@ -107,6 +138,7 @@ ShopSphere/
 │   │   ├── routes/             # API route definitions
 │   │   ├── scripts/            # Database seeder (seed.ts)
 │   │   └── validators/         # Request validation schemas
+│   ├── vercel.json             # Vercel serverless deployment configuration
 │   └── package.json
 │
 ├── client/                     # Frontend Application (React 18, Vite, Tailwind CSS)
@@ -116,6 +148,7 @@ ShopSphere/
 │   │   ├── pages/              # Views (Dashboard, POS, Products, Suppliers, Reports, Staff)
 │   │   ├── services/           # Axios API client
 │   │   └── index.css           # Tailwind CSS & thermal print layout styling
+│   ├── vercel.json             # Vercel SPA routing and /api proxy configuration
 │   └── package.json
 │
 └── package.json                # Root workspaces orchestrator
@@ -137,6 +170,7 @@ ShopSphere/
 | **Auth** | JWT + BcryptJS | Secure token authentication & password hashing |
 | **Validation** | Zod | Runtime request and DTO schema validation |
 | **Print Engine** | Browser Print API + CSS Media | 58mm / 80mm thermal receipts |
+| **Hosting** | Vercel (Client & Serverless) | Global CDN edge network and serverless functions |
 
 ---
 
@@ -207,9 +241,28 @@ npm run dev:client
 
 ---
 
+## 🌐 Deploying to Vercel (CLI)
+
+Both Client and Server can be deployed independently using the Vercel CLI without connecting GitHub:
+
+```bash
+# 1. Login to Vercel CLI
+vercel login
+
+# 2. Deploy Backend Server
+cd server
+vercel --prod --yes
+
+# 3. Deploy Frontend Client
+cd ../client
+vercel --prod --yes
+```
+
+---
+
 ## 🔑 Default Demo Accounts
 
-After running `npm run seed`, you can sign in with the following credentials:
+After running `npm run seed` or on the live Vercel deployment:
 
 | Role | Email / Login ID | Password | Access Level |
 | :--- | :--- | :--- | :--- |

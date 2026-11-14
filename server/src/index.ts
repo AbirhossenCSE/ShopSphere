@@ -1,9 +1,9 @@
 import dns from 'dns';
-// Resolve MongoDB Atlas SRV records reliably regardless of local ISP DNS limitations
-try {
-  dns.setServers(['8.8.8.8', '1.1.1.1']);
-} catch (e) {
-  // Fallback to default system DNS if setServers is unsupported
+// Resolve MongoDB Atlas SRV records reliably regardless of local ISP DNS limitations (Local dev only)
+if (process.env.VERCEL !== '1' && process.env.NODE_ENV !== 'production') {
+  try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+  } catch (e) {}
 }
 
 import http from 'http';

@@ -19,12 +19,17 @@ export function createApp(): Application {
         if (!origin) return callback(null, true);
         const allowedOrigins = [
           env.CLIENT_URL,
+          'https://client-superswart.vercel.app',
           'http://localhost:5173',
           'http://localhost:3000',
           'http://127.0.0.1:5173',
         ];
 
-        if (allowedOrigins.includes(origin) || env.NODE_ENV === 'development') {
+        if (
+          allowedOrigins.includes(origin) ||
+          origin.endsWith('.vercel.app') ||
+          env.NODE_ENV === 'development'
+        ) {
           return callback(null, true);
         }
 

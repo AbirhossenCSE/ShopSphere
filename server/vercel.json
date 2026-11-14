@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ],
+  "env": {
+    "NODE_ENV": "production",
+    "CLIENT_URL": "https://client-superswart.vercel.app",
+    "MONGODB_URI": "mongodb+srv://ShopSphere:NzBvgDvb079rYsqB@cluster0.wpavw.mongodb.net/shopsphere_supershop?retryWrites=true&w=majority",
+    "JWT_SECRET": "57a125091baa77bd72555dde13928425e567c0cdd08ac41a1939cd9fa7a36f37",
+    "JWT_EXPIRES_IN": "7d",
+    "DEFAULT_OWNER_EMAIL": "owner@shopsphere.com",
+    "DEFAULT_OWNER_PASSWORD": "owner123456",
+    "DEFAULT_OWNER_NAME": "SuperShop Owner",
+    "DEFAULT_OWNER_PHONE": "01700000000"
+  }
+}
