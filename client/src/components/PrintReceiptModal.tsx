@@ -84,7 +84,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             <div className="text-center pb-3 border-b border-dashed border-slate-300">
               <div className="flex items-center justify-center gap-1.5 font-sans font-black text-base text-slate-900 tracking-tight">
                 {settings.logoUrl ? (
-                  <img src={settings.logoUrl} alt={settings.shopName} className="w-5 h-5 object-contain rounded" />
+                  <img src={settings.logoUrl} alt={settings.shopName} className="w-6 h-6 object-contain rounded shrink-0" />
                 ) : (
                   <Store className="w-4 h-4 text-emerald-600" />
                 )}

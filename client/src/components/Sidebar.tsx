@@ -148,12 +148,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>
           <div className="h-16 px-6 border-b border-slate-100 flex items-center justify-between">
             <Link to="/" onClick={onClose} className="flex items-center space-x-3 overflow-hidden">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 overflow-hidden shrink-0">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md shadow-emerald-600/20 overflow-hidden shrink-0"
+                style={{ backgroundColor: settings.themeColor || '#10b981' }}
+              >
                 {settings.logoUrl ? (
                   <img
                     src={settings.logoUrl}
                     alt={settings.shopName}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain p-0.5"
                     onError={(e) => {
                       // Fallback if image fails to load
                       (e.currentTarget as HTMLElement).style.display = 'none';
