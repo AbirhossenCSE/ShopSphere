@@ -105,7 +105,13 @@ export async function createSale(
           );
         }
 
-        const lineSubtotal = Number((qty * updatedProduct.sellingPrice).toFixed(2));
+        const effectivePrice = (updatedProduct.isClearance && updatedProduct.clearancePrice && updatedProduct.clearancePrice > 0)
+          ? updatedProduct.clearancePrice
+          : (updatedProduct.isClearance && updatedProduct.clearanceDiscountPercent && updatedProduct.clearanceDiscountPercent > 0)
+            ? Number((updatedProduct.sellingPrice * (1 - updatedProduct.clearanceDiscountPercent / 100)).toFixed(2))
+            : updatedProduct.sellingPrice;
+
+        const lineSubtotal = Number((qty * effectivePrice).toFixed(2));
 
         // Capture price and cost snapshots at the exact moment of sale
         snapshots.push({
@@ -114,7 +120,7 @@ export async function createSale(
           sku: updatedProduct.sku,
           unit: updatedProduct.unit,
           qty,
-          unitPrice: updatedProduct.sellingPrice,
+          unitPrice: effectivePrice,
           unitCost: updatedProduct.purchasePrice,
           subtotal: lineSubtotal,
         });

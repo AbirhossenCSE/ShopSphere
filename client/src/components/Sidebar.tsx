@@ -31,6 +31,8 @@ import {
   TrendingUp,
   RotateCcw,
   HeartHandshake,
+  Clock,
+  Flame,
   X
 } from 'lucide-react';
 
@@ -59,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [pendingRestockCount, setPendingRestockCount] = useState<number>(0);
+  const [expiryCount, setExpiryCount] = useState<number>(0);
 
   // Accordion state for Suppliers & Restock sub-menu (initially collapsed)
   const isSuppliersActive = location.pathname.startsWith('/suppliers');
@@ -97,6 +100,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     api.get('/restock-requests', { params: { status: 'pending', limit: 1 } })
       .then((res) => {
         setPendingRestockCount(res.data?.summary?.pending || 0);
+      })
+      .catch(() => {});
+
+    api.get('/products/expiry/alerts?window=all')
+      .then((res) => {
+        const total = (res.data.data?.expiredCount || 0) + (res.data.data?.within7DaysCount || 0) + (res.data.data?.within15DaysCount || 0) + (res.data.data?.within30DaysCount || 0);
+        setExpiryCount(total);
       })
       .catch(() => {});
 
@@ -312,6 +322,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         )}
                       </Link>
                     )}
+
+                    {/* Sub 3: Expiry & Clearance Alerts */}
+                    <Link
+                      to="/products?tab=expiry"
+                      onClick={onClose}
+                      className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                        isProductsActive && currentTab === 'expiry'
+                          ? 'bg-rose-50 text-rose-800 font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Clock className="w-3.5 h-3.5 text-rose-500" />
+                        <span>{t.nav.expiryClearance}</span>
+                      </div>
+                      {expiryCount > 0 && (
+                        <span className="bg-rose-100 text-rose-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                          {expiryCount}
+                        </span>
+                      )}
+                    </Link>
 
                     {/* Sub 3: Stock Ledger (Audit) (Owner only) */}
                     {isOwner && (

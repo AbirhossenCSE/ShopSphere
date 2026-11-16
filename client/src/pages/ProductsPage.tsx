@@ -10,8 +10,10 @@ import {
   ProductUnit,
   RestockRequestDto
 } from '@shopsphere/shared';
+import { useLanguage } from '../context/LanguageContext';
 import { RestockRequestModal } from '../components/RestockRequestModal';
 import { DirectRestockModal } from '../components/DirectRestockModal';
+import { ClearanceDiscountModal } from '../components/ClearanceDiscountModal';
 import { 
   Boxes, 
   Plus, 
@@ -46,11 +48,12 @@ import {
 export const ProductsPage: React.FC = () => {
   const { isOwner } = useAuth();
   const { toast } = useToast();
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Sync active tab & category filter with URL search params from Sidebar
-  const activeTab = (searchParams.get('tab') as 'catalog' | 'low-stock' | 'movements' | 'requests') || 'catalog';
+  const activeTab = (searchParams.get('tab') as 'catalog' | 'low-stock' | 'movements' | 'requests' | 'expiry') || 'catalog';
   const selectedCategory = searchParams.get('category') || '';
 
   const handleCategoryChange = (catId: string) => {
@@ -66,9 +69,16 @@ export const ProductsPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [stockStatus, setStockStatus] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
+  const [expiryFilter, setExpiryFilter] = useState<'all' | 'expired' | 'within_7_days' | 'within_15_days' | 'within_30_days' | 'clearance'>('all');
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [totalProducts, setTotalProducts] = useState<number>(0);
+
+  // Expiry Tab State
+  const [expiryData, setExpiryData] = useState<any | null>(null);
+  const [expiryLoading, setExpiryLoading] = useState<boolean>(false);
+  const [expiryTabWindow, setExpiryTabWindow] = useState<'all' | 'expired' | '7' | '15' | '30' | 'clearance'>('all');
+  const [selectedClearanceItem, setSelectedClearanceItem] = useState<any | null>(null);
 
   // Restock Requests State
   const [requests, setRequests] = useState<RestockRequestDto[]>([]);
@@ -143,6 +153,7 @@ export const ProductsPage: React.FC = () => {
       if (searchQuery.trim()) params.q = searchQuery.trim();
       if (selectedCategory) params.category = selectedCategory;
       if (stockStatus !== 'all') params.stockStatus = stockStatus;
+      if (expiryFilter !== 'all') params.expiryStatus = expiryFilter;
 
       const res = await api.get('/products', { params });
       setProducts(res.data.data.items);
@@ -236,10 +247,24 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  // Fetch Expiry Alerts
+  const fetchExpiryAlerts = async () => {
+    try {
+      setExpiryLoading(true);
+      const res = await api.get('/products/expiry/alerts?window=all');
+      setExpiryData(res.data.data);
+    } catch (err) {
+      console.error('Failed to load expiry alerts', err);
+    } finally {
+      setExpiryLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchCategories();
     fetchLowStock();
     fetchRequests();
+    fetchExpiryAlerts();
   }, []);
 
   useEffect(() => {
@@ -251,8 +276,10 @@ export const ProductsPage: React.FC = () => {
       fetchLowStock();
     } else if (activeTab === 'movements') {
       fetchMovements();
+    } else if (activeTab === 'expiry') {
+      fetchExpiryAlerts();
     }
-  }, [activeTab, selectedCategory, stockStatus, requestStatusFilter, requestPriorityFilter]);
+  }, [activeTab, selectedCategory, stockStatus, expiryFilter, requestStatusFilter, requestPriorityFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -338,6 +365,14 @@ export const ProductsPage: React.FC = () => {
         subtitle: 'Immutable audit trail of all inventory counter sales, additions, and damage adjustments',
         icon: <History className="w-6 h-6 text-blue-600" />,
         iconBg: 'bg-blue-50 text-blue-600',
+      };
+    }
+    if (activeTab === 'expiry') {
+      return {
+        title: t.expiry.title,
+        subtitle: t.expiry.subtitle,
+        icon: <Clock className="w-6 h-6 text-rose-600" />,
+        iconBg: 'bg-rose-50 text-rose-600',
       };
     }
     return {
@@ -553,6 +588,23 @@ export const ProductsPage: React.FC = () => {
                 ))}
               </select>
 
+              {/* Expiry Status Dropdown */}
+              <select
+                value={expiryFilter}
+                onChange={(e) => {
+                  setExpiryFilter(e.target.value as any);
+                  setPage(1);
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600"
+              >
+                <option value="all">📅 Expiry: All</option>
+                <option value="within_7_days">⚠️ Expiring in 7 Days</option>
+                <option value="within_15_days">⏳ Expiring in 15 Days</option>
+                <option value="within_30_days">🗓️ Expiring in 30 Days</option>
+                <option value="expired">❌ Already Expired</option>
+                <option value="clearance">🔥 Clearance Sale Active</option>
+              </select>
+
               {/* Stock Status Pills */}
               <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
                 {[
@@ -626,6 +678,9 @@ export const ProductsPage: React.FC = () => {
                       const isOutOfStock = p.stock <= 0;
                       const isLowStock = p.stock > 0 && p.stock <= p.minStock;
                       const categoryName = typeof p.category === 'object' ? p.category.name : 'Category';
+                      const diffDays = p.expDate
+                        ? Math.ceil((new Date(p.expDate).getTime() - new Date().setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24))
+                        : null;
 
                       return (
                         <tr key={p._id} className="hover:bg-slate-50/70 transition-colors">
@@ -635,6 +690,11 @@ export const ProductsPage: React.FC = () => {
                               {p.brand && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
                                   {p.brand}
+                                </span>
+                              )}
+                              {p.isClearance && (
+                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                  🔥 CLEARANCE
                                 </span>
                               )}
                             </div>
@@ -654,6 +714,25 @@ export const ProductsPage: React.FC = () => {
                                   <span className="font-sans text-slate-500 font-medium">
                                     Exp: {new Date(p.expDate).toLocaleDateString()}
                                   </span>
+                                  {diffDays !== null && (
+                                    diffDays < 0 ? (
+                                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-rose-100 text-rose-700">
+                                        EXPIRED
+                                      </span>
+                                    ) : diffDays <= 7 ? (
+                                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                                        ⚠️ {diffDays}d left
+                                      </span>
+                                    ) : diffDays <= 15 ? (
+                                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                        ⏳ {diffDays}d left
+                                      </span>
+                                    ) : (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
+                                        {diffDays}d
+                                      </span>
+                                    )
+                                  )}
                                 </>
                               )}
                             </div>
@@ -668,7 +747,23 @@ export const ProductsPage: React.FC = () => {
                             {p.unit}
                           </td>
                           <td className="px-6 py-4 font-bold text-slate-900 text-sm">
-                            ৳{p.sellingPrice.toFixed(2)}
+                            {p.isClearance ? (
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="line-through text-slate-400 text-xs">
+                                    ৳{p.sellingPrice.toFixed(0)}
+                                  </span>
+                                  <span className="font-black text-rose-600">
+                                    ৳{p.clearancePrice?.toFixed(2) || (p.sellingPrice * (1 - (p.clearanceDiscountPercent || 20) / 100)).toFixed(2)}
+                                  </span>
+                                </div>
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded mt-0.5">
+                                  🔥 -{p.clearanceDiscountPercent}% Clearance
+                                </span>
+                              </div>
+                            ) : (
+                              <span>৳{p.sellingPrice.toFixed(2)}</span>
+                            )}
                           </td>
                           {isOwner && (
                             <td className="px-6 py-4 text-sm font-medium text-slate-500">
@@ -708,6 +803,19 @@ export const ProductsPage: React.FC = () => {
                                     <Truck className="w-4 h-4" />
                                   </button>
                                 )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedClearanceItem(p)}
+                                  className={`p-1.5 rounded-lg transition-colors ${
+                                    p.isClearance
+                                      ? 'text-amber-600 bg-amber-50 hover:bg-amber-100'
+                                      : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
+                                  }`}
+                                  title="Clearance Sale / Expiry Discount"
+                                >
+                                  <Flame className="w-4 h-4" />
+                                </button>
 
                                 <button
                                   type="button"
@@ -1353,6 +1461,275 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
+      {/* TAB 4: EXPIRY TRACKING & CLEARANCE ALERTS                                 */}
+      {/* ========================================================================= */}
+      {activeTab === 'expiry' && (
+        <div className="space-y-6">
+          {/* Top 4 KPI Alert Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Expired */}
+            <div
+              onClick={() => setExpiryTabWindow('expired')}
+              className={`p-5 rounded-2xl border transition-all cursor-pointer ${
+                expiryTabWindow === 'expired'
+                  ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-300'
+                  : 'bg-white border-slate-200 hover:border-rose-300 shadow-sm'
+              }`}
+            >
+              <div className="flex items-center justify-between text-rose-700">
+                <span className="text-xs font-bold uppercase tracking-wider">{t.expiry.expired}</span>
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="text-3xl font-black text-rose-700">
+                  {expiryData?.expiredCount || 0}
+                </span>
+                <span className="text-xs text-rose-500 font-semibold">{t.common.items}</span>
+              </div>
+            </div>
+
+            {/* 7 Days Left */}
+            <div
+              onClick={() => setExpiryTabWindow('7')}
+              className={`p-5 rounded-2xl border transition-all cursor-pointer ${
+                expiryTabWindow === '7'
+                  ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-300'
+                  : 'bg-white border-slate-200 hover:border-rose-300 shadow-sm'
+              }`}
+            >
+              <div className="flex items-center justify-between text-rose-600">
+                <span className="text-xs font-bold uppercase tracking-wider">{t.expiry.within7Days}</span>
+                <Clock className="w-5 h-5 animate-pulse" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="text-3xl font-black text-rose-600">
+                  {expiryData?.within7DaysCount || 0}
+                </span>
+                <span className="text-xs text-rose-500 font-semibold">{t.common.items}</span>
+              </div>
+            </div>
+
+            {/* 15 Days Left */}
+            <div
+              onClick={() => setExpiryTabWindow('15')}
+              className={`p-5 rounded-2xl border transition-all cursor-pointer ${
+                expiryTabWindow === '15'
+                  ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300'
+                  : 'bg-white border-slate-200 hover:border-amber-300 shadow-sm'
+              }`}
+            >
+              <div className="flex items-center justify-between text-amber-700">
+                <span className="text-xs font-bold uppercase tracking-wider">{t.expiry.within15Days}</span>
+                <Clock className="w-5 h-5" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="text-3xl font-black text-amber-700">
+                  {expiryData?.within15DaysCount || 0}
+                </span>
+                <span className="text-xs text-amber-600 font-semibold">{t.common.items}</span>
+              </div>
+            </div>
+
+            {/* 30 Days Left */}
+            <div
+              onClick={() => setExpiryTabWindow('30')}
+              className={`p-5 rounded-2xl border transition-all cursor-pointer ${
+                expiryTabWindow === '30'
+                  ? 'bg-blue-50 border-blue-400 ring-2 ring-blue-300'
+                  : 'bg-white border-slate-200 hover:border-blue-300 shadow-sm'
+              }`}
+            >
+              <div className="flex items-center justify-between text-blue-700">
+                <span className="text-xs font-bold uppercase tracking-wider">{t.expiry.within30Days}</span>
+                <Clock className="w-5 h-5" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="text-3xl font-black text-blue-700">
+                  {expiryData?.within30DaysCount || 0}
+                </span>
+                <span className="text-xs text-blue-500 font-semibold">{t.common.items}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Table Container */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            {/* Toolbar */}
+            <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { id: 'all', label: t.common.all },
+                  { id: 'expired', label: t.expiry.expired },
+                  { id: '7', label: t.expiry.within7Days },
+                  { id: '15', label: t.expiry.within15Days },
+                  { id: '30', label: t.expiry.within30Days },
+                  { id: 'clearance', label: `🔥 ${t.expiry.clearanceSale}` },
+                ].map((flt) => (
+                  <button
+                    key={flt.id}
+                    type="button"
+                    onClick={() => setExpiryTabWindow(flt.id as any)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      expiryTabWindow === flt.id
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {flt.label}
+                  </button>
+                ))}
+              </div>
+
+              {expiryData?.totalStockValueAtRisk !== undefined && (
+                <div className="text-xs text-slate-500 flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+                  <span>{t.expiry.valueAtRisk}:</span>
+                  <span className="font-extrabold text-rose-600">
+                    ৳{formatNumber(expiryData.totalStockValueAtRisk.toFixed(2))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {expiryLoading ? (
+              <div className="py-16 text-center text-slate-500 text-sm">Loading expiry data...</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-500">
+                    <tr>
+                      <th className="px-6 py-4">PRODUCT & SKU</th>
+                      <th className="px-6 py-4">CATEGORY</th>
+                      <th className="px-6 py-4">STOCK</th>
+                      <th className="px-6 py-4">EXPIRY DATE</th>
+                      <th className="px-6 py-4">PRICING & CLEARANCE</th>
+                      <th className="px-6 py-4 text-right">{t.common.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(() => {
+                      const list = (expiryData?.items || []).filter((it: any) => {
+                        if (expiryTabWindow === 'expired') return it.status === 'expired';
+                        if (expiryTabWindow === '7') return it.status === 'within_7_days';
+                        if (expiryTabWindow === '15') return it.status === 'within_15_days';
+                        if (expiryTabWindow === '30') return it.status === 'within_30_days';
+                        if (expiryTabWindow === 'clearance') return it.isClearance;
+                        return true;
+                      });
+
+                      if (list.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={6} className="text-center py-12 text-slate-400">
+                              <CheckCircle2 className="w-10 h-10 mx-auto mb-2 text-emerald-500" />
+                              <p className="font-bold text-sm text-slate-700">{t.expiry.noExpiringProducts}</p>
+                              <p className="text-xs">{t.expiry.allProductsSafe}</p>
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      return list.map((item: any) => {
+                        const catName = typeof item.category === 'object' ? item.category?.name : item.category;
+
+                        return (
+                          <tr key={item._id} className="hover:bg-slate-50/70 transition-colors">
+                            {/* Product Info */}
+                            <td className="px-6 py-4">
+                              <div className="font-bold text-slate-900 text-sm">{item.name}</div>
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                SKU: {item.sku}
+                                {item.shelfLocation && ` • 📍 ${item.shelfLocation}`}
+                              </div>
+                            </td>
+
+                            {/* Category */}
+                            <td className="px-6 py-4 text-slate-600 font-medium">{catName || '—'}</td>
+
+                            {/* Stock */}
+                            <td className="px-6 py-4 font-bold text-slate-800">
+                              {item.stock} {item.unit}
+                            </td>
+
+                            {/* Expiry Date & Countdown */}
+                            <td className="px-6 py-4">
+                              <div className="font-medium text-slate-700">
+                                {new Date(item.expDate).toLocaleDateString()}
+                              </div>
+                              <div className="mt-0.5">
+                                {item.status === 'expired' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">
+                                    <AlertTriangle className="w-3 h-3 text-rose-600" />
+                                    <span>{t.expiry.expiredBadge} ({Math.abs(item.daysRemaining)} {t.expiry.daysAgo})</span>
+                                  </span>
+                                ) : item.status === 'within_7_days' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                                    <Clock className="w-3 h-3 text-rose-500 animate-pulse" />
+                                    <span>{item.daysRemaining} {t.expiry.daysLeft} (Urgent)</span>
+                                  </span>
+                                ) : item.status === 'within_15_days' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <Clock className="w-3 h-3 text-amber-500" />
+                                    <span>{item.daysRemaining} {t.expiry.daysLeft}</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
+                                    <span>{item.daysRemaining} {t.expiry.daysLeft}</span>
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Pricing Status */}
+                            <td className="px-6 py-4">
+                              {item.isClearance ? (
+                                <div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="line-through text-slate-400 text-xs">
+                                      ৳{item.sellingPrice.toFixed(0)}
+                                    </span>
+                                    <span className="font-black text-rose-600 text-sm">
+                                      ৳{item.clearancePrice?.toFixed(2) || (item.sellingPrice * (1 - (item.clearanceDiscountPercent || 20) / 100)).toFixed(2)}
+                                    </span>
+                                  </div>
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded mt-0.5">
+                                    🔥 -{item.clearanceDiscountPercent}% Clearance
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="font-bold text-slate-800">৳{item.sellingPrice.toFixed(2)}</span>
+                              )}
+                            </td>
+
+                            {/* Action Button */}
+                            <td className="px-6 py-4 text-right">
+                              {isOwner && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedClearanceItem(item)}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs ${
+                                    item.isClearance
+                                      ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
+                                      : 'bg-linear-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-white shadow-amber-600/20'
+                                  }`}
+                                >
+                                  <Flame className="w-3.5 h-3.5" />
+                                  <span>{item.isClearance ? t.expiry.editClearance : t.expiry.setClearance}</span>
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* MODAL: CREATE CATEGORY                                                    */}
       {/* ========================================================================= */}
       {isCategoryModalOpen && (
@@ -1551,6 +1928,22 @@ export const ProductsPage: React.FC = () => {
           fetchLowStock();
         }}
       />
+
+      {/* ========================================================================= */}
+      {/* MODAL 6: CLEARANCE SALE / EXPIRY DISCOUNT                                 */}
+      {/* ========================================================================= */}
+      {selectedClearanceItem && (
+        <ClearanceDiscountModal
+          isOpen={Boolean(selectedClearanceItem)}
+          onClose={() => setSelectedClearanceItem(null)}
+          product={selectedClearanceItem}
+          onSuccess={() => {
+            fetchProducts(page);
+            fetchExpiryAlerts();
+            setSelectedClearanceItem(null);
+          }}
+        />
+      )}
     </div>
   );
 };

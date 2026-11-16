@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
 import { CategoryDto, ProductDto, ProductUnit } from '@shopsphere/shared';
 import {
   Boxes,
@@ -25,6 +26,8 @@ import {
   X,
   FileText,
   Building2,
+  Flame,
+  Percent,
 } from 'lucide-react';
 
 export const ProductFormPage: React.FC = () => {
@@ -32,6 +35,7 @@ export const ProductFormPage: React.FC = () => {
   const isEditMode = Boolean(id);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t, formatCurrency, formatNumber } = useLanguage();
 
   // Categories list
   const [categories, setCategories] = useState<CategoryDto[]>([]);
@@ -58,6 +62,10 @@ export const ProductFormPage: React.FC = () => {
   const [expDate, setExpDate] = useState('');
   const [shelfLocation, setShelfLocation] = useState('');
   const [description, setDescription] = useState('');
+  const [isClearance, setIsClearance] = useState<boolean>(false);
+  const [clearanceDiscountPercent, setClearanceDiscountPercent] = useState<number | ''>(20);
+  const [clearancePrice, setClearancePrice] = useState<number | ''>('');
+  const [clearanceReason, setClearanceReason] = useState<string>('');
 
   // Form Status
   const [pageLoading, setPageLoading] = useState(isEditMode);
@@ -103,6 +111,10 @@ export const ProductFormPage: React.FC = () => {
       setExpDate(prod.expDate ? prod.expDate.split('T')[0] : '');
       setShelfLocation(prod.shelfLocation || '');
       setDescription(prod.description || '');
+      setIsClearance(prod.isClearance || false);
+      setClearanceDiscountPercent(prod.clearanceDiscountPercent || 20);
+      setClearancePrice(prod.clearancePrice !== undefined ? prod.clearancePrice : '');
+      setClearanceReason(prod.clearanceReason || '');
     } catch (err: any) {
       console.error('Failed to load product details', err);
       toast.error('Product not found or failed to load');
@@ -200,6 +212,10 @@ export const ProductFormPage: React.FC = () => {
       expDate: expDate || undefined,
       shelfLocation: shelfLocation.trim() || undefined,
       description: description.trim() || undefined,
+      isClearance,
+      clearanceDiscountPercent: isClearance ? (Number(clearanceDiscountPercent) || undefined) : undefined,
+      clearancePrice: isClearance ? (Number(clearancePrice) || undefined) : undefined,
+      clearanceReason: isClearance ? (clearanceReason.trim() || undefined) : undefined,
     };
 
     setIsSubmitting(true);
@@ -267,6 +283,15 @@ export const ProductFormPage: React.FC = () => {
       color: 'bg-emerald-100 text-emerald-800 border-emerald-200',
       icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />,
     };
+  };
+
+  const handleQuickExpiryPreset = (daysToAdd: number) => {
+    const baseDate = mfgDate ? new Date(mfgDate) : new Date();
+    const target = new Date(baseDate.getTime() + daysToAdd * 86400000);
+    const yyyy = target.getFullYear();
+    const mm = String(target.getMonth() + 1).padStart(2, '0');
+    const dd = String(target.getDate()).padStart(2, '0');
+    setExpDate(`${yyyy}-${mm}-${dd}`);
   };
 
   const expiryStatus = getExpiryStatus();
@@ -703,8 +728,138 @@ export const ProductFormPage: React.FC = () => {
                   onChange={(e) => setExpDate(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
                 />
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t.expiry.quickAddDays}:</span>
+                  {[
+                    { label: t.expiry.add7Days, days: 7 },
+                    { label: t.expiry.add15Days, days: 15 },
+                    { label: t.expiry.add1Month, days: 30 },
+                    { label: t.expiry.add3Months, days: 90 },
+                    { label: t.expiry.add6Months, days: 180 },
+                    { label: t.expiry.add1Year, days: 365 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.days}
+                      type="button"
+                      onClick={() => handleQuickExpiryPreset(preset.days)}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* CARD 3.5: Clearance Sale & Expiry Discount */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <Flame className="w-4 h-4 text-amber-600" />
+              {t.expiry.clearanceSale}
+            </h2>
+            <div className="flex items-center gap-2">
+              <input
+                id="clearanceSwitch"
+                type="checkbox"
+                checked={isClearance}
+                onChange={(e) => {
+                  setIsClearance(e.target.checked);
+                  if (e.target.checked && !clearancePrice && numSelling > 0) {
+                    setClearancePrice(Number((numSelling * 0.8).toFixed(2)));
+                  }
+                }}
+                className="w-4 h-4 text-amber-600 rounded-sm border-slate-300 focus:ring-amber-500 cursor-pointer"
+              />
+              <label htmlFor="clearanceSwitch" className="text-xs font-bold text-slate-700 cursor-pointer">
+                {isClearance ? 'Active' : 'Disabled'}
+              </label>
+            </div>
+          </div>
+
+          <div className="p-6 space-y-4">
+            <p className="text-xs text-slate-500">
+              {t.expiry.subtitle}
+            </p>
+
+            {isClearance && (
+              <div className="space-y-4 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {/* Discount Percent */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {t.expiry.clearanceDiscountPercent}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={clearanceDiscountPercent}
+                        onChange={(e) => {
+                          const val = e.target.value === '' ? '' : Number(e.target.value);
+                          setClearanceDiscountPercent(val);
+                          if (typeof val === 'number' && numSelling > 0) {
+                            setClearancePrice(Number((numSelling * (1 - val / 100)).toFixed(2)));
+                          }
+                        }}
+                        placeholder="20"
+                        className="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 outline-hidden"
+                      />
+                      <Percent className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  {/* Special Clearance Price */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {t.expiry.clearancePrice}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={clearancePrice}
+                        onChange={(e) => {
+                          const val = e.target.value === '' ? '' : Number(e.target.value);
+                          setClearancePrice(val);
+                          if (typeof val === 'number' && numSelling > 0) {
+                            setClearanceDiscountPercent(Number((((numSelling - val) / numSelling) * 100).toFixed(1)));
+                          }
+                        }}
+                        placeholder="80.00"
+                        className="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-700 focus:ring-2 focus:ring-amber-500 outline-hidden"
+                      />
+                      <span className="text-slate-400 font-bold absolute left-2.5 top-1/2 -translate-y-1/2 text-xs">৳</span>
+                    </div>
+                  </div>
+
+                  {/* Reason / Promo Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {t.expiry.clearanceReason}
+                    </label>
+                    <input
+                      type="text"
+                      value={clearanceReason}
+                      onChange={(e) => setClearanceReason(e.target.value)}
+                      placeholder="e.g. Expiring in 7 days"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-amber-500 outline-hidden"
+                    />
+                  </div>
+                </div>
+
+                {numSelling > 0 && typeof clearancePrice === 'number' && (
+                  <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200/80 flex items-center justify-between text-xs">
+                    <span className="text-slate-600 font-medium">Regular: <s className="text-slate-400">৳{numSelling.toFixed(2)}</s></span>
+                    <span className="font-extrabold text-amber-800">Clearance: ৳{clearancePrice.toFixed(2)} (-{clearanceDiscountPercent}%)</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

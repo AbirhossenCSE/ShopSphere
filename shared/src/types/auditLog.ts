@@ -8,7 +8,9 @@ export type AuditAction =
   | 'PURCHASE_RECEIVED'
   | 'PROFILE_UPDATED'
   | 'STORE_SETTINGS_UPDATED'
-  | 'RESTOCK_REQUEST';
+  | 'RESTOCK_REQUEST'
+  | 'CLEARANCE_SALE_APPLIED'
+  | 'CLEARANCE_SALE_REMOVED';
 
 export interface AuditLogDto {
   _id: string;

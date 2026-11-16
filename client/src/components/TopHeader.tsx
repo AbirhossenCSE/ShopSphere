@@ -5,7 +5,7 @@ import { useStoreSettings } from '../context/StoreSettingsContext';
 import { useLanguage } from '../context/LanguageContext';
 import { LanguageToggle } from './LanguageToggle';
 import { api } from '../services/api';
-import { Menu, CheckCircle2, AlertCircle, Activity } from 'lucide-react';
+import { Menu, CheckCircle2, AlertCircle, Activity, Clock, Flame } from 'lucide-react';
 
 interface TopHeaderProps {
   onToggleSidebar: () => void;
@@ -18,13 +18,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
   const location = useLocation();
   const [health, setHealth] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [expiryAlertCount, setExpiryAlertCount] = useState<number>(0);
+  const [hasUrgentExpiry, setHasUrgentExpiry] = useState<boolean>(false);
 
   useEffect(() => {
     api.get('/health')
       .then((res) => setHealth(res.data))
       .catch(() => setHealth(null))
       .finally(() => setLoading(false));
-  }, []);
+
+    if (user) {
+      api.get('/products/expiry/alerts?window=all')
+        .then((res) => {
+          const total = (res.data.data?.expiredCount || 0) + (res.data.data?.within7DaysCount || 0) + (res.data.data?.within15DaysCount || 0) + (res.data.data?.within30DaysCount || 0);
+          setExpiryAlertCount(total);
+          setHasUrgentExpiry((res.data.data?.expiredCount || 0) > 0 || (res.data.data?.within7DaysCount || 0) > 0);
+        })
+        .catch(() => {});
+    }
+  }, [user, location.pathname]);
 
   const getPageTitle = () => {
     const path = location.pathname;
@@ -83,6 +95,36 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
             <span className="hidden sm:inline">DB Disconnected</span>
             <span className="sm:hidden">Offline</span>
           </span>
+        )}
+
+        {/* Expiry Alerts Quick Bell */}
+        {user && (
+          <Link
+            to="/products?tab=expiry"
+            className={`relative p-2 rounded-xl transition-all flex items-center justify-center ${
+              hasUrgentExpiry
+                ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 animate-pulse'
+                : expiryAlertCount > 0
+                ? 'bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-200'
+                : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100'
+            }`}
+            title={
+              hasUrgentExpiry
+                ? t.expiry.urgentWarning
+                : `${expiryAlertCount} ${t.expiry.totalExpiring}`
+            }
+          >
+            <Clock className="w-4 h-4" />
+            {expiryAlertCount > 0 && (
+              <span
+                className={`absolute -top-1 -right-1 text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center text-white shadow-xs ${
+                  hasUrgentExpiry ? 'bg-rose-600 ring-2 ring-white' : 'bg-amber-600 ring-2 ring-white'
+                }`}
+              >
+                {expiryAlertCount > 99 ? '99+' : expiryAlertCount}
+              </span>
+            )}
+          </Link>
         )}
 
         {/* Language Switcher */}

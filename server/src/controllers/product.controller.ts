@@ -3,7 +3,7 @@ import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { Product } from '../models/product.model';
 import { Category } from '../models/category.model';
 import { StockMovement } from '../models/stockMovement.model';
-import { createProductSchema, updateProductSchema } from '../validators/product.validator';
+import { createProductSchema, updateProductSchema, setClearanceSchema } from '../validators/product.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
 
@@ -18,7 +18,7 @@ export async function getProducts(
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
     const skip = (page - 1) * limit;
 
-    const { q, category, stockStatus, sort } = req.query;
+    const { q, category, stockStatus, expiryStatus, sort } = req.query;
 
     const filter: any = {};
 
@@ -55,6 +55,29 @@ export async function getProducts(
       filter.stock = { $lte: 0 };
     }
 
+    // Expiry status filter
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    if (expiryStatus === 'expired') {
+      filter.expDate = { $lt: startOfToday };
+    } else if (expiryStatus === 'within_7_days') {
+      const day7 = new Date(startOfToday.getTime() + 7 * 86400000);
+      day7.setHours(23, 59, 59, 999);
+      filter.expDate = { $gte: startOfToday, $lte: day7 };
+    } else if (expiryStatus === 'within_15_days') {
+      const day15 = new Date(startOfToday.getTime() + 15 * 86400000);
+      day15.setHours(23, 59, 59, 999);
+      filter.expDate = { $gte: startOfToday, $lte: day15 };
+    } else if (expiryStatus === 'within_30_days') {
+      const day30 = new Date(startOfToday.getTime() + 30 * 86400000);
+      day30.setHours(23, 59, 59, 999);
+      filter.expDate = { $gte: startOfToday, $lte: day30 };
+    } else if (expiryStatus === 'clearance') {
+      filter.isClearance = true;
+    }
+
     // Sorting
     let sortOptions: any = { createdAt: -1 };
     if (sort === 'name_asc') sortOptions = { name: 1 };
@@ -63,6 +86,8 @@ export async function getProducts(
     else if (sort === 'price_desc') sortOptions = { sellingPrice: -1 };
     else if (sort === 'stock_asc') sortOptions = { stock: 1 };
     else if (sort === 'stock_desc') sortOptions = { stock: -1 };
+    else if (sort === 'exp_asc') sortOptions = { expDate: 1 };
+    else if (sort === 'exp_desc') sortOptions = { expDate: -1 };
 
     // Query builder with data privacy protection:
     // Salesmen CANNOT see purchasePrice!
@@ -160,6 +185,10 @@ export async function createProduct(
       ...parsed,
       mfgDate: parsed.mfgDate ? new Date(parsed.mfgDate) : undefined,
       expDate: parsed.expDate ? new Date(parsed.expDate) : undefined,
+      isClearance: parsed.isClearance || false,
+      clearanceDiscountPercent: parsed.clearanceDiscountPercent,
+      clearancePrice: parsed.clearancePrice,
+      clearanceReason: parsed.clearanceReason,
       isActive: true,
     });
 
@@ -237,6 +266,10 @@ export async function updateProduct(
     if (parsed.expDate !== undefined) product.expDate = parsed.expDate ? new Date(parsed.expDate) : undefined;
     if (parsed.shelfLocation !== undefined) product.shelfLocation = parsed.shelfLocation;
     if (parsed.description !== undefined) product.description = parsed.description;
+    if (parsed.isClearance !== undefined) product.isClearance = parsed.isClearance;
+    if (parsed.clearanceDiscountPercent !== undefined) product.clearanceDiscountPercent = parsed.clearanceDiscountPercent;
+    if (parsed.clearancePrice !== undefined) product.clearancePrice = parsed.clearancePrice;
+    if (parsed.clearanceReason !== undefined) product.clearanceReason = parsed.clearanceReason;
     if (parsed.isActive !== undefined) product.isActive = parsed.isActive;
 
     await product.save();
@@ -288,6 +321,216 @@ export async function deleteProduct(
     res.status(200).json({
       success: true,
       message: 'Product deactivated successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getExpiryAlerts(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const isOwner = req.user?.role === 'owner';
+    const window = (req.query.window as string) || 'all'; // 'all', 'expired', '7', '15', '30', 'clearance'
+    const q = req.query.q as string;
+    const category = req.query.category as string;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+    const baseFilter: any = {
+      isActive: true,
+      expDate: { $ne: null, $exists: true },
+    };
+
+    if (category && /^[0-9a-fA-F]{24}$/.test(category)) {
+      baseFilter.category = category;
+    }
+
+    if (q && q.trim()) {
+      const trimmed = q.trim();
+      baseFilter.$or = [
+        { name: { $regex: trimmed, $options: 'i' } },
+        { sku: { $regex: trimmed, $options: 'i' } },
+        { brand: { $regex: trimmed, $options: 'i' } },
+      ];
+    }
+
+    const query = Product.find(baseFilter)
+      .populate('category', 'name')
+      .sort({ expDate: 1 });
+
+    if (!isOwner) {
+      query.select('-purchasePrice');
+    }
+
+    const products = await query.exec();
+
+    let expiredCount = 0;
+    let within7DaysCount = 0;
+    let within15DaysCount = 0;
+    let within30DaysCount = 0;
+    let activeClearanceCount = 0;
+    let totalStockValueAtRisk = 0;
+
+    const items: any[] = [];
+
+    for (const prod of products) {
+      if (!prod.expDate) continue;
+
+      const exp = new Date(prod.expDate);
+      const diffMs = exp.getTime() - startOfToday.getTime();
+      const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+      let status: 'expired' | 'within_7_days' | 'within_15_days' | 'within_30_days' | 'safe';
+
+      if (daysRemaining < 0) {
+        status = 'expired';
+        expiredCount++;
+      } else if (daysRemaining <= 7) {
+        status = 'within_7_days';
+        within7DaysCount++;
+      } else if (daysRemaining <= 15) {
+        status = 'within_15_days';
+        within15DaysCount++;
+      } else if (daysRemaining <= 30) {
+        status = 'within_30_days';
+        within30DaysCount++;
+      } else {
+        status = 'safe';
+      }
+
+      if (prod.isClearance) {
+        activeClearanceCount++;
+      }
+
+      const itemStock = prod.stock || 0;
+      const valueAtRisk = daysRemaining <= 30 ? Number((itemStock * prod.sellingPrice).toFixed(2)) : 0;
+      if (daysRemaining <= 30 && itemStock > 0) {
+        totalStockValueAtRisk += valueAtRisk;
+      }
+
+      const itemDto = {
+        _id: prod._id,
+        name: prod.name,
+        sku: prod.sku,
+        brand: prod.brand,
+        category: prod.category,
+        unit: prod.unit,
+        stock: prod.stock,
+        minStock: prod.minStock,
+        sellingPrice: prod.sellingPrice,
+        purchasePrice: isOwner ? prod.purchasePrice : undefined,
+        expDate: prod.expDate.toISOString(),
+        mfgDate: prod.mfgDate ? prod.mfgDate.toISOString() : undefined,
+        batchNo: prod.batchNo,
+        shelfLocation: prod.shelfLocation,
+        daysRemaining,
+        status,
+        isClearance: prod.isClearance || false,
+        clearanceDiscountPercent: prod.clearanceDiscountPercent,
+        clearancePrice: prod.clearancePrice,
+        clearanceReason: prod.clearanceReason,
+        stockValueAtRisk: Number((itemStock * prod.sellingPrice).toFixed(2)),
+      };
+
+      if (window === 'expired' && status !== 'expired') continue;
+      if (window === '7' && status !== 'within_7_days') continue;
+      if (window === '15' && status !== 'within_15_days') continue;
+      if (window === '30' && status !== 'within_30_days') continue;
+      if (window === 'clearance' && !prod.isClearance) continue;
+
+      if (window === 'all' || daysRemaining <= 30) {
+        items.push(itemDto);
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalExpiring: expiredCount + within7DaysCount + within15DaysCount + within30DaysCount,
+        expiredCount,
+        within7DaysCount,
+        within15DaysCount,
+        within30DaysCount,
+        activeClearanceCount,
+        totalStockValueAtRisk: Number(totalStockValueAtRisk.toFixed(2)),
+        items,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function setProductClearance(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const parsed = setClearanceSchema.parse(req.body);
+
+    const product = await Product.findById(id);
+    if (!product) {
+      throw ApiError.notFound('Product not found');
+    }
+
+    const previousClearance = {
+      isClearance: product.isClearance,
+      clearanceDiscountPercent: product.clearanceDiscountPercent,
+      clearancePrice: product.clearancePrice,
+    };
+
+    product.isClearance = parsed.isClearance;
+
+    if (parsed.isClearance) {
+      if (parsed.clearanceDiscountPercent !== undefined && parsed.clearanceDiscountPercent > 0) {
+        product.clearanceDiscountPercent = parsed.clearanceDiscountPercent;
+        product.clearancePrice = Number((product.sellingPrice * (1 - parsed.clearanceDiscountPercent / 100)).toFixed(2));
+      } else if (parsed.clearancePrice !== undefined && parsed.clearancePrice > 0) {
+        product.clearancePrice = parsed.clearancePrice;
+        product.clearanceDiscountPercent = Number((((product.sellingPrice - parsed.clearancePrice) / product.sellingPrice) * 100).toFixed(1));
+      } else {
+        product.clearanceDiscountPercent = 20;
+        product.clearancePrice = Number((product.sellingPrice * 0.8).toFixed(2));
+      }
+      product.clearanceReason = parsed.clearanceReason || 'Near Expiry Clearance Sale';
+    } else {
+      product.clearanceDiscountPercent = undefined;
+      product.clearancePrice = undefined;
+      product.clearanceReason = undefined;
+    }
+
+    await product.save();
+
+    await logAudit({
+      user: req.user!._id,
+      action: parsed.isClearance ? 'CLEARANCE_SALE_APPLIED' : 'CLEARANCE_SALE_REMOVED',
+      entity: 'Product',
+      entityId: product._id.toString(),
+      before: previousClearance,
+      after: {
+        isClearance: product.isClearance,
+        clearanceDiscountPercent: product.clearanceDiscountPercent,
+        clearancePrice: product.clearancePrice,
+        clearanceReason: product.clearanceReason,
+      },
+      details: parsed.isClearance
+        ? `Clearance sale activated for "${product.name}" (${product.clearanceDiscountPercent}% OFF, ৳${product.clearancePrice})`
+        : `Clearance sale removed for "${product.name}"`,
+    });
+
+    const populated = await Product.findById(product._id).populate('category', 'name');
+
+    res.status(200).json({
+      success: true,
+      message: parsed.isClearance ? 'Clearance sale enabled successfully' : 'Clearance sale disabled successfully',
+      data: populated,
     });
   } catch (error) {
     next(error);

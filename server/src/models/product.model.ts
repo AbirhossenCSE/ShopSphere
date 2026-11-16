@@ -16,6 +16,10 @@ export interface IProduct extends Document {
   expDate?: Date;
   shelfLocation?: string;
   description?: string;
+  isClearance: boolean;
+  clearanceDiscountPercent?: number;
+  clearancePrice?: number;
+  clearanceReason?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -89,6 +93,24 @@ const productSchema = new Schema<IProduct>(
       trim: true,
     },
     description: {
+      type: String,
+      trim: true,
+    },
+    isClearance: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    clearanceDiscountPercent: {
+      type: Number,
+      min: 0,
+      max: 100,
+    },
+    clearancePrice: {
+      type: Number,
+      min: 0,
+    },
+    clearanceReason: {
       type: String,
       trim: true,
     },

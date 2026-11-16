@@ -36,6 +36,10 @@ export const createProductSchema = z.object({
   expDate: z.string().trim().optional(),
   shelfLocation: z.string().trim().optional(),
   description: z.string().trim().optional(),
+  isClearance: z.boolean().optional(),
+  clearanceDiscountPercent: z.number().min(0).max(100).optional(),
+  clearancePrice: z.number().min(0).optional(),
+  clearanceReason: z.string().trim().optional(),
 });
 
 export const updateProductSchema = z.object({
@@ -53,6 +57,17 @@ export const updateProductSchema = z.object({
   expDate: z.string().trim().optional(),
   shelfLocation: z.string().trim().optional(),
   description: z.string().trim().optional(),
+  isClearance: z.boolean().optional(),
+  clearanceDiscountPercent: z.number().min(0).max(100).optional(),
+  clearancePrice: z.number().min(0).optional(),
+  clearanceReason: z.string().trim().optional(),
   isActive: z.boolean().optional(),
+});
+
+export const setClearanceSchema = z.object({
+  isClearance: z.boolean(),
+  clearanceDiscountPercent: z.number().min(0).max(100).optional(),
+  clearancePrice: z.number().min(0).optional(),
+  clearanceReason: z.string().trim().optional(),
 });
 

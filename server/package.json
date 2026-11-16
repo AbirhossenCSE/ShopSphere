@@ -11,7 +11,7 @@
     "seed": "tsx src/scripts/seed.ts"
   },
   "dependencies": {
-    "@shopsphere/shared": "file:./shopsphere-shared-1.1.0.tgz",
+    "@shopsphere/shared": "file:./shopsphere-shared-1.2.0.tgz",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

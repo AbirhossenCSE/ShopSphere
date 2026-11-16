@@ -43,6 +43,7 @@ import {
   UserPlus,
   UserCheck,
   Award,
+  Flame,
 } from 'lucide-react';
 
 interface CartItem {
@@ -301,6 +302,22 @@ export const PosBillingPage: React.FC = () => {
       return;
     }
 
+    // Check expiry
+    if (product.expDate) {
+      const exp = new Date(product.expDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (exp.getTime() < today.getTime()) {
+        toast.warning(t.expiry.posExpiredWarning, 'EXPIRED PRODUCT ALERT');
+      }
+    }
+
+    const effectivePrice = (product.isClearance && product.clearancePrice && product.clearancePrice > 0)
+      ? product.clearancePrice
+      : (product.isClearance && product.clearanceDiscountPercent && product.clearanceDiscountPercent > 0)
+        ? Number((product.sellingPrice * (1 - product.clearanceDiscountPercent / 100)).toFixed(2))
+        : product.sellingPrice;
+
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex((it) => it.product._id === product._id);
 
@@ -329,8 +346,8 @@ export const PosBillingPage: React.FC = () => {
           {
             product,
             qty: initialQty,
-            unitPrice: product.sellingPrice,
-            subtotal: Number((initialQty * product.sellingPrice).toFixed(2)),
+            unitPrice: effectivePrice,
+            subtotal: Number((initialQty * effectivePrice).toFixed(2)),
           },
         ];
       }
@@ -669,6 +686,17 @@ export const PosBillingPage: React.FC = () => {
                   const isOutOfStock = product.stock <= 0;
                   const isLowStock = product.stock > 0 && product.stock <= (product.minStock || 5);
                   const inCartItem = cart.find((it) => it.product._id === product._id);
+                  const isClearance = product.isClearance === true;
+                  const effectivePrice = isClearance
+                    ? (product.clearancePrice && product.clearancePrice > 0
+                        ? product.clearancePrice
+                        : product.clearanceDiscountPercent && product.clearanceDiscountPercent > 0
+                        ? Number((product.sellingPrice * (1 - product.clearanceDiscountPercent / 100)).toFixed(2))
+                        : product.sellingPrice)
+                    : product.sellingPrice;
+                  const daysRemaining = product.expDate
+                    ? Math.ceil((new Date(product.expDate).getTime() - new Date().setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24))
+                    : null;
 
                   return (
                     <button
@@ -692,8 +720,23 @@ export const PosBillingPage: React.FC = () => {
                       )}
 
                       <div>
-                        <div className="flex items-center gap-1 text-[10px] font-mono text-slate-400 uppercase tracking-tight">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 uppercase tracking-tight">
                           <span>{product.sku}</span>
+                          {daysRemaining !== null && (
+                            daysRemaining < 0 ? (
+                              <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-rose-100 text-rose-700">
+                                EXPIRED
+                              </span>
+                            ) : daysRemaining <= 7 ? (
+                              <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-rose-50 text-rose-600 border border-rose-200">
+                                ⚠️ {daysRemaining}d
+                              </span>
+                            ) : daysRemaining <= 15 ? (
+                              <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                ⏳ {daysRemaining}d
+                              </span>
+                            ) : null
+                          )}
                         </div>
                         <h4 className="font-extrabold text-xs text-slate-900 mt-1 line-clamp-2 leading-tight">
                           {product.name}
@@ -701,9 +744,27 @@ export const PosBillingPage: React.FC = () => {
                       </div>
 
                       <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-sm font-black text-slate-900">
-                          ৳{product.sellingPrice.toFixed(2)}
-                        </span>
+                        <div>
+                          {isClearance ? (
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs line-through text-slate-400 font-bold">
+                                  ৳{product.sellingPrice.toFixed(0)}
+                                </span>
+                                <span className="text-sm font-black text-rose-600">
+                                  ৳{effectivePrice.toFixed(2)}
+                                </span>
+                              </div>
+                              <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-amber-700 bg-amber-100 px-1 py-0.2 rounded mt-0.5">
+                                🔥 {product.clearanceDiscountPercent || Math.round(((product.sellingPrice - effectivePrice) / product.sellingPrice) * 100)}% OFF
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-sm font-black text-slate-900">
+                              ৳{product.sellingPrice.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
 
                         {isOutOfStock ? (
                           <span
@@ -922,11 +983,23 @@ export const PosBillingPage: React.FC = () => {
               cart.map((item) => (
                 <div key={item.product._id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="flex-1 min-w-0">
-                    <h5 className="font-extrabold text-xs text-slate-900 truncate">
-                      {item.product.name}
+                    <h5 className="font-extrabold text-xs text-slate-900 truncate flex items-center gap-1.5">
+                      <span>{item.product.name}</span>
+                      {item.product.isClearance && (
+                        <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded shrink-0">
+                          🔥 Clearance
+                        </span>
+                      )}
                     </h5>
                     <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                      <span>৳{item.unitPrice.toFixed(2)}</span>
+                      {item.product.isClearance && item.unitPrice < item.product.sellingPrice ? (
+                        <>
+                          <s className="text-slate-400 text-[10px]">৳{item.product.sellingPrice.toFixed(0)}</s>
+                          <span className="text-rose-600 font-bold">৳{item.unitPrice.toFixed(2)}</span>
+                        </>
+                      ) : (
+                        <span>৳{item.unitPrice.toFixed(2)}</span>
+                      )}
                       <span>/</span>
                       <span className="text-slate-400">{item.product.unit}</span>
                       <span className="text-slate-300">•</span>
