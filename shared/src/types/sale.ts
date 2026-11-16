@@ -35,6 +35,8 @@ export interface SaleDto {
   _id: string;
   invoiceNo: string;
   salesman: UserDto | string;
+  customer?: string | any;
+  customerId?: string;
   customerPhone?: string;
   customerName?: string;
   items: SaleItemSnapshot[];
@@ -42,6 +44,10 @@ export interface SaleDto {
   discount: number;
   discountType?: 'flat' | 'percent';
   discountValue?: number;
+  pointsEarned?: number;
+  pointsRedeemed?: number;
+  pointsDiscount?: number;
+  customerPointsBalance?: number;
   total: number;
   refundedAmount?: number;
   returnsHistory?: SaleReturnHistoryItem[];
@@ -63,11 +69,13 @@ export interface CreateSaleItemInput {
 
 export interface CreateSaleInput {
   items: CreateSaleItemInput[];
+  customerId?: string;
   customerPhone?: string;
   customerName?: string;
   discount?: number;
   discountType?: 'flat' | 'percent';
   discountValue?: number;
+  pointsRedeemed?: number;
   paymentMethod: PaymentMethod;
   paidAmount: number;
 }

@@ -30,6 +30,7 @@ import {
   BarChart3,
   TrendingUp,
   RotateCcw,
+  HeartHandshake,
   X
 } from 'lucide-react';
 
@@ -572,6 +573,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <ShoppingCart className="w-4 h-4 text-slate-400" />
                 <span>{t.nav.posBilling}</span>
+              </Link>
+            )}
+
+            {/* Customers & Loyalty Points */}
+            {isAuthenticated && (
+              <Link
+                to="/customers"
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  isActive('/customers')
+                    ? 'bg-purple-50 text-purple-700 font-bold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <HeartHandshake className="w-4 h-4 text-purple-600" />
+                <span>{t.nav.customers}</span>
               </Link>
             )}
 

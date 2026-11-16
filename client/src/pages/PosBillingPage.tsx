@@ -8,6 +8,7 @@ import {
   CategoryDto,
   SaleDto,
   PaymentMethod,
+  CustomerDto,
 } from '@shopsphere/shared';
 import { PrintReceiptModal } from '../components/PrintReceiptModal';
 import { RestockRequestModal } from '../components/RestockRequestModal';
@@ -38,6 +39,10 @@ import {
   PackagePlus,
   Phone,
   Percent,
+  Star,
+  UserPlus,
+  UserCheck,
+  Award,
 } from 'lucide-react';
 
 interface CartItem {
@@ -61,7 +66,14 @@ export const PosBillingPage: React.FC = () => {
 
   // Cart State
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [customer, setCustomer] = useState<CustomerDto | null>(null);
   const [customerPhone, setCustomerPhone] = useState<string>('');
+  const [isSearchingCustomer, setIsSearchingCustomer] = useState<boolean>(false);
+  const [customerNotFound, setCustomerNotFound] = useState<boolean>(false);
+  const [pointsRedeemed, setPointsRedeemed] = useState<number>(0);
+  const [isQuickRegisterOpen, setIsQuickRegisterOpen] = useState<boolean>(false);
+  const [quickCustomerName, setQuickCustomerName] = useState<string>('');
+  const [isRegisteringCustomer, setIsRegisteringCustomer] = useState<boolean>(false);
   const [discountType, setDiscountType] = useState<'flat' | 'percent'>('flat');
   const [discountValue, setDiscountValue] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
@@ -175,9 +187,90 @@ export const PosBillingPage: React.FC = () => {
     return Number(Math.min(discountValue || 0, subtotal).toFixed(2));
   }, [discountType, discountValue, subtotal]);
 
+  // Loyalty Points: 1 point = ৳1 discount
+  const maxRedeemablePoints = useMemo(() => {
+    if (!customer || !customer.points) return 0;
+    const remainingBill = Math.max(0, subtotal - effectiveDiscount);
+    return Math.min(customer.points, Math.floor(remainingBill));
+  }, [customer, subtotal, effectiveDiscount]);
+
+  const effectivePointsDiscount = useMemo(() => {
+    return Math.min(pointsRedeemed, maxRedeemablePoints);
+  }, [pointsRedeemed, maxRedeemablePoints]);
+
   const grandTotal = useMemo(() => {
-    return Number(Math.max(0, subtotal - effectiveDiscount).toFixed(2));
-  }, [subtotal, effectiveDiscount]);
+    return Number(Math.max(0, subtotal - effectiveDiscount - effectivePointsDiscount).toFixed(2));
+  }, [subtotal, effectiveDiscount, effectivePointsDiscount]);
+
+  // Points to be earned on this bill: 1 pt per ৳100 of grandTotal
+  const pointsToEarn = useMemo(() => {
+    if (!customer) return 0;
+    return Math.floor(grandTotal / 100);
+  }, [customer, grandTotal]);
+
+  // Customer lookup by phone
+  useEffect(() => {
+    const cleaned = customerPhone.trim();
+    if (cleaned.length < 6) {
+      setCustomer(null);
+      setCustomerNotFound(false);
+      setPointsRedeemed(0);
+      setIsQuickRegisterOpen(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setIsSearchingCustomer(true);
+        const res = await api.get(`/customers/by-phone/${encodeURIComponent(cleaned)}`);
+        if (res.data?.data) {
+          setCustomer(res.data.data);
+          setCustomerNotFound(false);
+          setIsQuickRegisterOpen(false);
+        } else {
+          setCustomer(null);
+          setCustomerNotFound(true);
+          setPointsRedeemed(0);
+        }
+      } catch (err: any) {
+        if (err.response?.status === 404) {
+          setCustomer(null);
+          setCustomerNotFound(true);
+          setPointsRedeemed(0);
+        }
+      } finally {
+        setIsSearchingCustomer(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [customerPhone]);
+
+  const handleQuickRegister = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!quickCustomerName.trim() || !customerPhone.trim()) {
+      toast.error('Customer name and phone are required', 'Registration');
+      return;
+    }
+
+    try {
+      setIsRegisteringCustomer(true);
+      const res = await api.post('/customers', {
+        name: quickCustomerName.trim(),
+        phone: customerPhone.trim(),
+      });
+      const newCust: CustomerDto = res.data.data;
+      setCustomer(newCust);
+      setCustomerNotFound(false);
+      setIsQuickRegisterOpen(false);
+      setQuickCustomerName('');
+      toast.success(`Customer ${newCust.name} registered and attached!`, 'Success');
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to register customer', 'Error');
+    } finally {
+      setIsRegisteringCustomer(false);
+    }
+  };
 
   const handleDiscountTypeChange = (type: 'flat' | 'percent') => {
     setDiscountType(type);
@@ -287,7 +380,11 @@ export const PosBillingPage: React.FC = () => {
   // Clear entire cart
   const handleClearCart = () => {
     setCart([]);
+    setCustomer(null);
     setCustomerPhone('');
+    setCustomerNotFound(false);
+    setPointsRedeemed(0);
+    setIsQuickRegisterOpen(false);
     setDiscountValue(0);
     setPaidAmount(0);
     setErrorMessage(null);
@@ -337,7 +434,7 @@ export const PosBillingPage: React.FC = () => {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [cart, isPaidSufficient, isProcessing, paidAmount, grandTotal, effectiveDiscount, discountType, discountValue, paymentMethod, customerPhone]);
+  }, [cart, isPaidSufficient, isProcessing, paidAmount, grandTotal, effectiveDiscount, effectivePointsDiscount, discountType, discountValue, paymentMethod, customerPhone, customer]);
 
   // Complete Sale & Checkout
   const handleCompleteSale = async () => {
@@ -362,10 +459,13 @@ export const PosBillingPage: React.FC = () => {
           productId: it.product._id,
           qty: it.qty,
         })),
+        customerId: customer?._id || undefined,
         customerPhone: customerPhone.trim() || undefined,
+        customerName: customer?.name || undefined,
         discount: effectiveDiscount,
         discountType,
         discountValue,
+        pointsRedeemed: effectivePointsDiscount,
         paymentMethod,
         paidAmount,
       };
@@ -381,9 +481,13 @@ export const PosBillingPage: React.FC = () => {
       fetchData();
       fetchRecentSales();
 
-      // Reset cart
+      // Reset cart & customer
       setCart([]);
+      setCustomer(null);
       setCustomerPhone('');
+      setCustomerNotFound(false);
+      setPointsRedeemed(0);
+      setIsQuickRegisterOpen(false);
       setDiscountValue(0);
       setPaidAmount(0);
     } catch (err: any) {
@@ -659,30 +763,149 @@ export const PosBillingPage: React.FC = () => {
             )}
           </div>
 
-          {/* Customer Phone Bar (Optional) */}
-          <div className="px-3 py-2 bg-slate-50/80 border-b border-slate-200/80 flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 flex items-center justify-center shrink-0">
-              <Phone className="w-3.5 h-3.5 text-emerald-600" />
+          {/* Customer Profile & Loyalty Bar */}
+          <div className="p-2.5 bg-slate-50/90 border-b border-slate-200/80 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-500 flex items-center justify-center shrink-0">
+                <Phone className="w-3.5 h-3.5 text-emerald-600" />
+              </div>
+              <div className="flex-1 relative">
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder={t.pos.customerPhonePlaceholder}
+                  className="w-full bg-white border border-slate-200 rounded-lg pl-2.5 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium transition-all"
+                />
+                {isSearchingCustomer && (
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                )}
+                {!isSearchingCustomer && customerPhone && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomer(null);
+                      setCustomerPhone('');
+                      setCustomerNotFound(false);
+                      setPointsRedeemed(0);
+                      setIsQuickRegisterOpen(false);
+                    }}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                    title="Clear customer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex-1 relative">
-              <input
-                type="tel"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder={t.pos.customerPhonePlaceholder}
-                className="w-full bg-white border border-slate-200 rounded-lg pl-2.5 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-medium transition-all"
-              />
-              {customerPhone && (
+
+            {/* Attached Customer Profile Card */}
+            {customer && (
+              <div className="bg-white border border-purple-200 rounded-xl p-2 flex items-center justify-between gap-2 shadow-xs animate-in fade-in slide-in-from-top-1">
+                <div className="min-w-0 flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-xs shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-extrabold text-xs text-slate-900 truncate">
+                        {customer.name}
+                      </span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full uppercase bg-purple-50 text-purple-700 border border-purple-200">
+                        {customer.tier}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-[11px] font-black text-amber-700">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
+                      <span>{formatNumber(customer.points)} {t.customers.points}</span>
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        (= ৳{customer.points})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setCustomerPhone('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-                  title="Clear phone"
+                  onClick={() => {
+                    setCustomer(null);
+                    setCustomerPhone('');
+                    setPointsRedeemed(0);
+                  }}
+                  className="text-[10px] text-slate-400 hover:text-rose-600 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50 transition-colors"
                 >
-                  <X className="w-3 h-3" />
+                  {t.pos.detachCustomer}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
+
+            {/* Unregistered Customer Prompt */}
+            {!customer && customerNotFound && customerPhone.trim().length >= 6 && !isQuickRegisterOpen && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-2 flex items-center justify-between gap-2 text-xs text-amber-800 animate-in fade-in">
+                <span className="text-[11px] font-medium truncate">
+                  {t.pos.newCustomerPrompt}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsQuickRegisterOpen(true)}
+                  className="text-[11px] font-black bg-amber-600 hover:bg-amber-700 text-white px-2 py-0.5 rounded-lg shrink-0 flex items-center gap-1 shadow-xs cursor-pointer"
+                >
+                  <UserPlus className="w-3 h-3" />
+                  <span>+ {t.pos.quickRegisterCustomer}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Inline Quick Register Mini Form */}
+            {!customer && isQuickRegisterOpen && (
+              <form onSubmit={handleQuickRegister} className="bg-white border border-purple-200 rounded-xl p-2.5 space-y-2 animate-in fade-in slide-in-from-top-1 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                  <span className="flex items-center gap-1 text-purple-700">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>{t.pos.quickRegisterCustomer}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickRegisterOpen(false)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  placeholder="Customer Full Name (e.g. Abir Hossen)"
+                  value={quickCustomerName}
+                  onChange={(e) => setQuickCustomerName(e.target.value)}
+                  className="w-full px-2.5 py-1 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-500 font-medium"
+                />
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    Phone: {customerPhone}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsQuickRegisterOpen(false)}
+                      className="px-2 py-0.5 text-[11px] text-slate-500 hover:text-slate-700"
+                    >
+                      {t.common.cancel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isRegisteringCustomer}
+                      className="px-2.5 py-1 bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold rounded-lg shadow-xs disabled:opacity-50"
+                    >
+                      {isRegisteringCustomer ? t.common.loading : 'Save & Attach'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
 
           {/* Cart Line Items (Scrollable) */}
@@ -831,6 +1054,49 @@ export const PosBillingPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Loyalty Points Redemption (if customer attached and has points) */}
+              {customer && customer.points > 0 && (
+                <div className="flex items-center justify-between text-slate-700 font-semibold gap-2 py-1 px-2 bg-purple-50/70 border border-purple-200/60 rounded-xl">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500 shrink-0" />
+                    <span className="text-[11px] font-bold text-purple-900 truncate">
+                      {t.pos.redeemPoints}:
+                    </span>
+                    <span className="text-[10px] text-purple-600 font-bold shrink-0">
+                      (Max: {maxRedeemablePoints} pts)
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPointsRedeemed(maxRedeemablePoints)}
+                      className="px-1.5 py-0.5 rounded bg-purple-200/80 hover:bg-purple-300 text-purple-900 font-extrabold text-[10px] transition-colors"
+                      title="Redeem maximum available points"
+                    >
+                      {t.pos.maxRedeem}
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max={maxRedeemablePoints}
+                      value={pointsRedeemed || ''}
+                      placeholder="0"
+                      onChange={(e) => {
+                        const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+                        setPointsRedeemed(Math.min(val, maxRedeemablePoints));
+                      }}
+                      className="w-16 px-2 py-0.5 text-right font-black text-xs bg-white border border-purple-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-500 text-purple-900"
+                    />
+                    {effectivePointsDiscount > 0 && (
+                      <span className="text-[11px] text-purple-700 font-black whitespace-nowrap">
+                        (-{formatCurrency(effectivePointsDiscount)})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Grand Total Display */}
               <div className="flex justify-between items-center pt-1.5 border-t border-slate-200">
                 <span className="text-sm font-black text-slate-900 uppercase">
@@ -840,6 +1106,19 @@ export const PosBillingPage: React.FC = () => {
                   {formatCurrency(grandTotal)}
                 </span>
               </div>
+
+              {/* Loyalty Points Earning Notice */}
+              {customer && (
+                <div className="flex items-center justify-between text-[11px] font-bold text-purple-700 bg-purple-50/50 px-2 py-1 rounded-lg border border-purple-100">
+                  <span className="flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                    <span>{t.pos.pointsEarnedThisBill}:</span>
+                  </span>
+                  <span className="font-extrabold text-purple-900">
+                    +{formatNumber(pointsToEarn)} pts
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Payment Method Selector */}

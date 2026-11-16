@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { Sale } from '../models/sale.model';
 import { Product } from '../models/product.model';
+import { Customer, calculateTier } from '../models/customer.model';
 import { StockMovement } from '../models/stockMovement.model';
 import { ProductReturn } from '../models/productReturn.model';
 import { createSaleSchema, voidSaleSchema, processSaleReturnSchema } from '../validators/sale.validator';
@@ -149,7 +150,47 @@ export async function createSale(
       }
 
       const discount = Number(Math.min(rawDiscount, subtotal).toFixed(2));
-      const total = Number((subtotal - discount).toFixed(2));
+      const subtotalAfterPromo = Number((subtotal - discount).toFixed(2));
+
+      // Customer Lookup & Loyalty Points Processing
+      let customerDoc: any = null;
+      if (parsed.customerId) {
+        customerDoc = await Customer.findById(parsed.customerId).session(session);
+      } else if (parsed.customerPhone && parsed.customerPhone.trim()) {
+        const trimmedPhone = parsed.customerPhone.trim();
+        customerDoc = await Customer.findOne({ phone: trimmedPhone }).session(session);
+        if (!customerDoc && parsed.customerName && parsed.customerName.trim()) {
+          customerDoc = new Customer({
+            name: parsed.customerName.trim(),
+            phone: trimmedPhone,
+            points: 0,
+            totalSpent: 0,
+            visitCount: 0,
+            tier: 'regular',
+          });
+          await customerDoc.save({ session });
+        }
+      }
+
+      // Loyalty Points Redemption (1 point = ৳1 discount)
+      let pointsRedeemed = Math.max(0, Math.floor(parsed.pointsRedeemed || 0));
+      let pointsDiscount = 0;
+
+      if (pointsRedeemed > 0) {
+        if (!customerDoc) {
+          throw ApiError.badRequest('Cannot redeem loyalty points without a valid customer profile.');
+        }
+        if (pointsRedeemed > customerDoc.points) {
+          throw ApiError.badRequest(
+            `Customer only has ${customerDoc.points} points available (requested ${pointsRedeemed}).`
+          );
+        }
+        // Cap points discount so total doesn't become negative
+        pointsRedeemed = Math.min(pointsRedeemed, Math.floor(subtotalAfterPromo));
+        pointsDiscount = pointsRedeemed; // 1 point = ৳1 discount
+      }
+
+      const total = Number(Math.max(0, subtotalAfterPromo - pointsDiscount).toFixed(2));
 
       if (parsed.paidAmount < total) {
         throw ApiError.badRequest(
@@ -159,19 +200,37 @@ export async function createSale(
 
       const changeAmount = Number((parsed.paidAmount - total).toFixed(2));
 
+      // Loyalty Points Accrual: 1 point earned for every 100 Taka spent
+      const pointsEarned = customerDoc ? Math.floor(total / 100) : 0;
+      let customerPointsBalance = customerDoc ? customerDoc.points : 0;
+
+      if (customerDoc) {
+        customerPointsBalance = customerDoc.points - pointsRedeemed + pointsEarned;
+        customerDoc.points = customerPointsBalance;
+        customerDoc.totalSpent = Number((customerDoc.totalSpent + total).toFixed(2));
+        customerDoc.visitCount = (customerDoc.visitCount || 0) + 1;
+        customerDoc.tier = calculateTier(customerDoc.totalSpent);
+        await customerDoc.save({ session });
+      }
+
       // Create the Sale record atomically
       const [sale] = await Sale.create(
         [
           {
             invoiceNo,
             salesman: req.user!._id,
-            customerPhone: parsed.customerPhone || undefined,
-            customerName: parsed.customerName || undefined,
+            customer: customerDoc ? customerDoc._id : undefined,
+            customerPhone: customerDoc ? customerDoc.phone : (parsed.customerPhone?.trim() || undefined),
+            customerName: customerDoc ? customerDoc.name : (parsed.customerName?.trim() || undefined),
             items: snapshots,
             subtotal,
             discount,
             discountType: parsed.discountType || 'flat',
             discountValue: parsed.discountValue || 0,
+            pointsEarned,
+            pointsRedeemed,
+            pointsDiscount,
+            customerPointsBalance,
             total,
             paymentMethod: parsed.paymentMethod,
             paidAmount: parsed.paidAmount,
@@ -438,6 +497,25 @@ export async function voidSale(
     sale.voidedBy = req.user!._id as any;
 
     await sale.save({ session });
+
+    // Revert loyalty points and spent amount if customer profile is linked
+    if (sale.customer || sale.customerPhone) {
+      const customerFilter: any[] = [];
+      if (sale.customer) customerFilter.push({ _id: sale.customer });
+      if (sale.customerPhone) customerFilter.push({ phone: sale.customerPhone });
+
+      const customer = await Customer.findOne({ $or: customerFilter }).session(session);
+      if (customer) {
+        const earned = sale.pointsEarned || 0;
+        const redeemed = sale.pointsRedeemed || 0;
+        // Restore redeemed points and deduct earned points
+        customer.points = Math.max(0, customer.points - earned + redeemed);
+        customer.totalSpent = Math.max(0, Number((customer.totalSpent - sale.total).toFixed(2)));
+        customer.visitCount = Math.max(0, customer.visitCount - 1);
+        customer.tier = calculateTier(customer.totalSpent);
+        await customer.save({ session });
+      }
+    }
 
     // Record audit log for voided sale
     await logAudit({

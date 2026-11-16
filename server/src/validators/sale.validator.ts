@@ -13,6 +13,11 @@ export const createSaleSchema = z.object({
   items: z
     .array(saleItemInputSchema)
     .min(1, 'Sale must include at least one product item'),
+  customerId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, 'Invalid Customer ID format')
+    .optional()
+    .or(z.literal('')),
   customerPhone: z
     .string()
     .trim()
@@ -37,6 +42,11 @@ export const createSaleSchema = z.object({
   discountValue: z
     .number()
     .min(0, 'Discount value cannot be negative')
+    .optional()
+    .default(0),
+  pointsRedeemed: z
+    .number()
+    .min(0, 'Points redeemed cannot be negative')
     .optional()
     .default(0),
   paymentMethod: z

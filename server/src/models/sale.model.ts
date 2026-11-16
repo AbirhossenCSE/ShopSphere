@@ -30,6 +30,7 @@ export interface ISaleReturnHistory {
 export interface ISale extends Document {
   invoiceNo: string;
   salesman: Types.ObjectId;
+  customer?: Types.ObjectId;
   customerPhone?: string;
   customerName?: string;
   items: ISaleItemSnapshot[];
@@ -37,6 +38,10 @@ export interface ISale extends Document {
   discount: number;
   discountType?: 'flat' | 'percent';
   discountValue?: number;
+  pointsEarned?: number;
+  pointsRedeemed?: number;
+  pointsDiscount?: number;
+  customerPointsBalance?: number;
   total: number;
   refundedAmount?: number;
   returnsHistory?: ISaleReturnHistory[];
@@ -119,6 +124,11 @@ const saleSchema = new Schema<ISale>(
       required: [true, 'Salesman reference is required'],
       index: true,
     },
+    customer: {
+      type: Schema.Types.ObjectId,
+      ref: 'Customer',
+      index: true,
+    },
     customerPhone: {
       type: String,
       trim: true,
@@ -155,6 +165,26 @@ const saleSchema = new Schema<ISale>(
       type: Number,
       default: 0,
       min: [0, 'Discount value cannot be negative'],
+    },
+    pointsEarned: {
+      type: Number,
+      default: 0,
+      min: [0, 'Points earned cannot be negative'],
+    },
+    pointsRedeemed: {
+      type: Number,
+      default: 0,
+      min: [0, 'Points redeemed cannot be negative'],
+    },
+    pointsDiscount: {
+      type: Number,
+      default: 0,
+      min: [0, 'Points discount cannot be negative'],
+    },
+    customerPointsBalance: {
+      type: Number,
+      default: 0,
+      min: [0, 'Customer points balance cannot be negative'],
     },
     total: {
       type: Number,

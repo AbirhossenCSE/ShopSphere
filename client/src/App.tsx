@@ -13,6 +13,7 @@ import { StaffManagementPage } from './pages/StaffManagementPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { PosBillingPage } from './pages/PosBillingPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProductFormPage } from './pages/ProductFormPage';
@@ -125,6 +126,16 @@ const AppLayout: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <PosBillingPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Customers & Loyalty Points Management */}
+            <Route
+              path="/customers"
+              element={
+                <ProtectedRoute>
+                  <CustomersPage />
                 </ProtectedRoute>
               }
             />

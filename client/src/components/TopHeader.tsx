@@ -40,6 +40,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
     if (path === '/staff/audit') return t.topHeader.staffAudit;
     if (path.startsWith('/staff')) return t.topHeader.staff;
     if (path.startsWith('/pos')) return t.topHeader.pos;
+    if (path.startsWith('/customers')) return t.topHeader.customers;
     if (path.startsWith('/reports')) return t.topHeader.reports;
     if (path.startsWith('/profile')) return t.topHeader.profile;
     if (path.startsWith('/login')) return t.topHeader.login;

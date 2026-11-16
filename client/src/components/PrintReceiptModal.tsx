@@ -126,6 +126,12 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 <span className="text-slate-500">{t.receipt.servedBy}:</span>
                 <span className="font-semibold">{cashierName}</span>
               </div>
+              {sale.customerName && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{t.receipt.customer}:</span>
+                  <span className="font-bold text-slate-800">{sale.customerName}</span>
+                </div>
+              )}
               {sale.customerPhone && (
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t.common.phone}:</span>
@@ -182,6 +188,14 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                   <span>-{formatCurrency(sale.discount)}</span>
                 </div>
               )}
+              {sale.pointsDiscount && sale.pointsDiscount > 0 ? (
+                <div className="flex justify-between text-purple-700 font-bold">
+                  <span>
+                    {t.receipt.pointsDiscount} ({sale.pointsRedeemed || sale.pointsDiscount} pts):
+                  </span>
+                  <span>-{formatCurrency(sale.pointsDiscount)}</span>
+                </div>
+              ) : null}
               <div className="flex justify-between text-sm font-black pt-1.5 border-t border-slate-200 text-slate-900">
                 <span>{t.receipt.total}:</span>
                 <span>{formatCurrency(sale.total)}</span>
@@ -207,6 +221,33 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 <span>{formatCurrency(sale.changeAmount)}</span>
               </div>
             </div>
+
+            {/* Loyalty Points Receipt Box */}
+            {Boolean(sale.customerPhone || (sale.pointsEarned && sale.pointsEarned > 0) || sale.customerPointsBalance !== undefined) && (
+              <div className="py-2.5 border-b border-dashed border-slate-300 text-[11px] space-y-1 bg-slate-50/80 p-2.5 rounded-xl my-2">
+                <div className="font-extrabold text-center text-slate-800 text-[10px] tracking-wider uppercase">
+                  ★ {t.receipt.loyaltyPointsSummary} ★
+                </div>
+                {Boolean(sale.pointsEarned && sale.pointsEarned > 0) && (
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>{t.receipt.pointsEarned}:</span>
+                    <span className="font-extrabold">+{formatNumber(sale.pointsEarned || 0)} pts</span>
+                  </div>
+                )}
+                {Boolean(sale.pointsRedeemed && sale.pointsRedeemed > 0) && (
+                  <div className="flex justify-between text-purple-700 font-semibold">
+                    <span>{t.receipt.pointsRedeemed}:</span>
+                    <span className="font-extrabold">-{formatNumber(sale.pointsRedeemed || 0)} pts</span>
+                  </div>
+                )}
+                {sale.customerPointsBalance !== undefined && (
+                  <div className="flex justify-between text-slate-900 font-black border-t border-dashed border-slate-300 pt-1 mt-1">
+                    <span>{t.receipt.pointsBalance}:</span>
+                    <span>{formatNumber(sale.customerPointsBalance || 0)} pts</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Receipt Footer */}
             <div className="text-center pt-3 text-[10px] text-slate-500 space-y-1">

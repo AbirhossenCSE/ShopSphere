@@ -11,4 +11,5 @@ export * from './types/auditLog';
 export * from './types/report';
 export * from './types/productReturn';
 export * from './types/setting';
+export * from './types/customer';
 
