@@ -183,7 +183,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <div className="min-w-0">
                 <span className="text-lg font-extrabold tracking-tight text-slate-900 truncate block">
-                  {settings.shopName || 'ShopSphere'}
+                  {settings.shopName || 'SuperSwart'}
                 </span>
                 <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full inline-block truncate max-w-[140px]">
                   {settings.tagline || 'POS'}

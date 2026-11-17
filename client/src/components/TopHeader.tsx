@@ -56,7 +56,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onToggleSidebar }) => {
     if (path.startsWith('/reports')) return t.topHeader.reports;
     if (path.startsWith('/profile')) return t.topHeader.profile;
     if (path.startsWith('/login')) return t.topHeader.login;
-    return `${settings.shopName || 'ShopSphere'} POS`;
+    return `${settings.shopName || 'SuperSwart'} POS`;
   };
 
   return (

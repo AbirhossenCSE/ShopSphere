@@ -14,17 +14,23 @@ export async function getStoreSettings(
     let settings = await StoreSettings.findOne();
     if (!settings) {
       settings = await StoreSettings.create({
-        shopName: 'ShopSphere',
+        shopName: 'SuperSwart',
         tagline: 'SuperShop & POS',
         logoUrl: '',
         themeColor: '#10b981',
         presetTheme: 'emerald',
         phone: '+880 1700-000000',
-        email: 'contact@shopsphere.com',
+        email: 'contact@superswart.com',
         address: 'Plot 12, Main Road, Mirpur-10, Dhaka',
         receiptFooter: 'Thank you for shopping with us! Please come again.',
         currencySymbol: '৳',
       });
+    } else if (settings.shopName === 'ShopSphere') {
+      settings.shopName = 'SuperSwart';
+      if (settings.email === 'contact@shopsphere.com') {
+        settings.email = 'contact@superswart.com';
+      }
+      await settings.save();
     }
 
     res.status(200).json({

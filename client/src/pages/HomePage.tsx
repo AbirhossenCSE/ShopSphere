@@ -55,7 +55,7 @@ export const HomePage: React.FC = () => {
               <Store className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xl font-extrabold tracking-tight text-slate-900">ShopSphere</span>
+              <span className="text-xl font-extrabold tracking-tight text-slate-900">SuperSwart</span>
               <span className="text-xs font-semibold uppercase ml-2 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">Supershop POS</span>
             </div>
           </div>
@@ -182,7 +182,7 @@ export const HomePage: React.FC = () => {
 
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-        ShopSphere Supershop Management System © 2026. All rights reserved.
+        SuperSwart Supershop Management System © 2026. All rights reserved.
       </footer>
     </div>
   );

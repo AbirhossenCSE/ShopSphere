@@ -22,7 +22,7 @@ const storeSettingsSchema = new Schema<IStoreSettings>(
       type: String,
       required: [true, 'Shop name is required'],
       trim: true,
-      default: 'ShopSphere',
+      default: 'SuperSwart',
     },
     tagline: {
       type: String,
@@ -52,7 +52,7 @@ const storeSettingsSchema = new Schema<IStoreSettings>(
     email: {
       type: String,
       trim: true,
-      default: 'contact@shopsphere.com',
+      default: 'contact@superswart.com',
     },
     address: {
       type: String,

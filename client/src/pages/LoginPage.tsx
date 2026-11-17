@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import { api } from '../services/api';
 import {
   Store,
@@ -45,9 +46,9 @@ interface DemoAccount {
 const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     role: 'owner',
-    title: 'SuperShop Owner',
+    title: 'SuperSwart Owner',
     subtitle: 'Admin • Full Analytics & Stock Control',
-    email: 'owner@shopsphere.com',
+    email: 'owner@superswart.com',
     password: 'owner123456',
     badgeLabel: 'Owner • All Access',
     theme: {
@@ -66,7 +67,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'salesman',
     title: 'Rafiqul Islam',
     subtitle: 'Salesman • Day Shift (POS Billing)',
-    email: 'salesman1@shopsphere.com',
+    email: 'salesman1@superswart.com',
     password: 'salesman123456',
     badgeLabel: 'Salesman • Day Shift',
     theme: {
@@ -85,7 +86,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     role: 'salesman',
     title: 'Tanvir Hasan',
     subtitle: 'Salesman • Evening Shift (POS Billing)',
-    email: 'salesman2@shopsphere.com',
+    email: 'salesman2@superswart.com',
     password: 'salesman123456',
     badgeLabel: 'Salesman • Evening Shift',
     theme: {
@@ -104,6 +105,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
 
 export const LoginPage: React.FC = () => {
   const { login, isAuthenticated, user } = useAuth();
+  const { settings } = useStoreSettings();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -187,19 +189,31 @@ export const LoginPage: React.FC = () => {
         {/* Brand Header */}
         <div className="relative z-10">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-emerald-500/30">
-              <Store className="w-7 h-7 text-slate-950" />
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-emerald-500/30 overflow-hidden">
+              {settings.logoUrl ? (
+                <img src={settings.logoUrl} alt={settings.shopName || 'SuperSwart'} className="w-full h-full object-contain p-1" />
+              ) : (
+                <Store className="w-7 h-7 text-slate-950" />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-2xl font-black tracking-tight text-white">
-                  Shop<span className="text-emerald-400">Sphere</span>
+                  {!settings.shopName || settings.shopName === 'SuperSwart' || settings.shopName === 'ShopSphere' ? (
+                    <>
+                      Super<span className="text-emerald-400">Swart</span>
+                    </>
+                  ) : (
+                    settings.shopName
+                  )}
                 </span>
                 <span className="text-[10px] uppercase tracking-widest font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   POS
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium">Supershop Management & Retail POS</p>
+              <p className="text-xs text-slate-400 font-medium">
+                {settings.tagline || 'Supershop Management & Retail POS'}
+              </p>
             </div>
           </div>
         </div>
@@ -275,7 +289,7 @@ export const LoginPage: React.FC = () => {
             </span>
           </div>
           <div className="text-slate-400 font-mono text-[11px]">
-            ShopSphere v1.0 • Enterprise POS
+            {(!settings.shopName || settings.shopName === 'ShopSphere' ? 'SuperSwart' : settings.shopName).toLowerCase()} v1.0 • Enterprise POS
           </div>
         </div>
       </div>
@@ -443,7 +457,7 @@ export const LoginPage: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. owner@shopsphere.com or 01700000000"
+                  placeholder="e.g. owner@superswart.com or 01700000000"
                   className="block w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm placeholder:text-slate-400 text-slate-800 transition-all"
                 />
               </div>

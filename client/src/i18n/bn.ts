@@ -225,7 +225,7 @@ export const bn: Translations = {
     defaultLogoActive: 'ডিফল্ট লোগো সক্রিয়',
     customLogoActive: 'কাস্টম লোগো সক্রিয়',
     setDefaultLogoBtn: 'ডিফল্ট লোগো সেট করুন',
-    officialStoreIcon: 'ShopSphere স্টোর আইকন',
+    officialStoreIcon: 'SuperSwart স্টোর আইকন',
     newLogoReplacesHelp: 'নতুন লোগো যুক্ত করলে আগেরটি স্বয়ংক্রিয়ভাবে পরিবর্তিত হয়ে যাবে',
     defaultLogoHelp: 'ওয়েবসাইট থিম কালারের সাথে স্বয়ংক্রিয়ভাবে ম্যাচ করবে',
     browseFiles: 'ছবি সিলেক্ট করতে ক্লিক করুন অথবা লোগো ফাইল টেনে আনুন (PNG, JPG, SVG, WebP)',

@@ -618,7 +618,7 @@ export const ProfilePage: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xl font-extrabold text-slate-900 tracking-tight">
-                      {shopName || 'ShopSphere'}
+                      {shopName || 'SuperSwart'}
                     </span>
                     <span
                       className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"
@@ -680,7 +680,7 @@ export const ProfilePage: React.FC = () => {
                     type="text"
                     value={shopName}
                     onChange={(e) => setShopName(e.target.value)}
-                    placeholder="e.g. ShopSphere SuperShop"
+                    placeholder="e.g. SuperSwart SuperShop"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
                     required
                   />
@@ -904,7 +904,7 @@ export const ProfilePage: React.FC = () => {
                         </div>
 
                         <p className="text-xs font-bold text-slate-800">
-                          {language === 'bn' ? 'ShopSphere অফিশিয়াল আইকন' : 'ShopSphere Official Icon'}
+                          {language === 'bn' ? 'SuperSwart অফিশিয়াল আইকন' : 'SuperSwart Official Icon'}
                         </p>
                         <p className="text-[11px] text-slate-400 mt-0.5 max-w-[210px] leading-tight">
                           {language === 'bn'
@@ -1091,7 +1091,7 @@ export const ProfilePage: React.FC = () => {
                       type="email"
                       value={emailStore}
                       onChange={(e) => setEmailStore(e.target.value)}
-                      placeholder="contact@shopsphere.com"
+                      placeholder="contact@superswart.com"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
                     />
                   </div>
@@ -1267,7 +1267,7 @@ export const ProfilePage: React.FC = () => {
                       type="text"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. owner@shopsphere.com"
+                      placeholder="e.g. owner@superswart.com"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition-all"
                       required
                     />

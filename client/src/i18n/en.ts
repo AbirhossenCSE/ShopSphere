@@ -223,7 +223,7 @@ export const en = {
     defaultLogoActive: 'Default Logo Active',
     customLogoActive: 'Custom Logo Active',
     setDefaultLogoBtn: 'Set as Default Logo',
-    officialStoreIcon: 'ShopSphere Official Store Icon',
+    officialStoreIcon: 'SuperSwart Official Store Icon',
     newLogoReplacesHelp: 'Uploading a new logo will immediately replace the previous one',
     defaultLogoHelp: 'Automatically matches the active website theme color',
     browseFiles: 'Click to choose or drag & drop shop logo (PNG, JPG, SVG, WebP)',

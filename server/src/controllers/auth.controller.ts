@@ -15,11 +15,20 @@ export async function login(
   try {
     const { email, password } = loginSchema.parse(req.body);
 
+    const rawInput = email.trim();
+    const lowerEmail = rawInput.toLowerCase();
+    const alternateEmail = lowerEmail.endsWith('@superswart.com')
+      ? lowerEmail.replace('@superswart.com', '@shopsphere.com')
+      : lowerEmail.endsWith('@shopsphere.com')
+      ? lowerEmail.replace('@shopsphere.com', '@superswart.com')
+      : lowerEmail;
+
     // Search user by email or phone (case-insensitive)
     const user = await User.findOne({
       $or: [
-        { email: email.toLowerCase() },
-        { phone: email },
+        { email: lowerEmail },
+        { email: alternateEmail },
+        { phone: rawInput },
       ],
     });
 

@@ -88,7 +88,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 ) : (
                   <Store className="w-4 h-4 text-emerald-600" />
                 )}
-                <span>{settings.shopName || 'ShopSphere SuperShop'}</span>
+                <span>{settings.shopName || 'SuperSwart SuperShop'}</span>
               </div>
               <p className="text-[10px] text-slate-500 mt-0.5">
                 {settings.tagline || 'Physical Retail & Departmental Store'}
@@ -252,7 +252,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             {/* Receipt Footer */}
             <div className="text-center pt-3 text-[10px] text-slate-500 space-y-1">
               <p className="font-bold text-slate-700">
-                {settings.receiptFooter || `Thank you for shopping at ${settings.shopName || 'ShopSphere'}!`}
+                {settings.receiptFooter || `Thank you for shopping at ${settings.shopName || 'SuperSwart'}!`}
               </p>
               <p>{t.receipt.returnPolicy}</p>
               <div className="pt-1.5 font-mono tracking-widest text-[9px] text-slate-400">
