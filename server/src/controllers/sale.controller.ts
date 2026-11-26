@@ -18,7 +18,7 @@ function generateInvoiceNo(): string {
 }
 
 // Data Privacy Helper: Strips cost & calculates profit if owner
-function sanitizeSaleForRole(saleDoc: any, isOwner: boolean): any {
+export function sanitizeSaleForRole(saleDoc: any, isOwner: boolean): any {
   if (!saleDoc) return null;
   const sale = saleDoc.toObject ? saleDoc.toObject() : JSON.parse(JSON.stringify(saleDoc));
 
