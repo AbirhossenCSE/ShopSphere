@@ -71,6 +71,30 @@ describe('SuperSwart API Integration Test Suite', () => {
       const res = await fetch(`${baseUrl}/api/health`);
       assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     });
+
+    it('allows CORS from official production frontend domain', async () => {
+      const res = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://client-superswart.vercel.app' },
+      });
+      assert.equal(res.headers.get('access-control-allow-origin'), 'https://client-superswart.vercel.app');
+    });
+
+    it('blocks arbitrary third-party .vercel.app domains from CORS', async () => {
+      const res = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://evil-attacker.vercel.app' },
+      });
+      assert.equal(res.headers.get('access-control-allow-origin'), null);
+    });
+
+    it('allows project-scoped Vercel preview deployments', async () => {
+      const res = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://client-preview1-hossenabir694-8414s-projects.vercel.app' },
+      });
+      assert.equal(
+        res.headers.get('access-control-allow-origin'),
+        'https://client-preview1-hossenabir694-8414s-projects.vercel.app'
+      );
+    });
   });
 
   describe('2. Authentication & Authorization Integration', () => {
