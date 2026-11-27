@@ -6,6 +6,7 @@ import { StockMovement } from '../models/stockMovement.model';
 import { createProductSchema, updateProductSchema, setClearanceSchema } from '../validators/product.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
+import { escapeRegex } from '../utils/sanitize';
 
 export async function getProducts(
   req: AuthenticatedRequest,
@@ -36,11 +37,11 @@ export async function getProducts(
 
     // Keyword search on name, SKU, or brand
     if (q && typeof q === 'string' && q.trim()) {
-      const trimmed = q.trim();
+      const escaped = escapeRegex(q);
       filter.$or = [
-        { name: { $regex: trimmed, $options: 'i' } },
-        { sku: { $regex: trimmed, $options: 'i' } },
-        { brand: { $regex: trimmed, $options: 'i' } },
+        { name: { $regex: escaped, $options: 'i' } },
+        { sku: { $regex: escaped, $options: 'i' } },
+        { brand: { $regex: escaped, $options: 'i' } },
       ];
     }
 
@@ -350,12 +351,12 @@ export async function getExpiryAlerts(
       baseFilter.category = category;
     }
 
-    if (q && q.trim()) {
-      const trimmed = q.trim();
+    if (q && typeof q === 'string' && q.trim()) {
+      const escaped = escapeRegex(q);
       baseFilter.$or = [
-        { name: { $regex: trimmed, $options: 'i' } },
-        { sku: { $regex: trimmed, $options: 'i' } },
-        { brand: { $regex: trimmed, $options: 'i' } },
+        { name: { $regex: escaped, $options: 'i' } },
+        { sku: { $regex: escaped, $options: 'i' } },
+        { brand: { $regex: escaped, $options: 'i' } },
       ];
     }
 

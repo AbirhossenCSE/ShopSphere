@@ -351,4 +351,47 @@ describe('SuperSwart API Integration Test Suite', () => {
       assert.equal(verifyCustJson.data.visitCount, 1);
     });
   });
+
+  describe('Security: ReDoS & Regex Injection Resistance', () => {
+    it('GET /api/products handles dangerous regex strings without hanging or erroring', async () => {
+      const redosQuery = encodeURIComponent('((a+)+)+$');
+      const res = await fetch(`${baseUrl}/api/products?q=${redosQuery}`, {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      });
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.success, true);
+      assert.ok(Array.isArray(json.data.items));
+    });
+
+    it('GET /api/customers handles unclosed brackets and regex metacharacters safely', async () => {
+      const malformedQuery = encodeURIComponent('[unclosed(regex.*+');
+      const res = await fetch(`${baseUrl}/api/customers?search=${malformedQuery}`, {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      });
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.success, true);
+    });
+
+    it('GET /api/users handles catastrophic regex payloads safely', async () => {
+      const redosQuery = encodeURIComponent('(a|aa)+$');
+      const res = await fetch(`${baseUrl}/api/users?q=${redosQuery}`, {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      });
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.success, true);
+    });
+
+    it('GET /api/purchase-orders handles regex payloads safely', async () => {
+      const redosQuery = encodeURIComponent('PO-.*+?^${}()|[]');
+      const res = await fetch(`${baseUrl}/api/purchase-orders?q=${redosQuery}`, {
+        headers: { Authorization: `Bearer ${ownerToken}` },
+      });
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.success, true);
+    });
+  });
 });

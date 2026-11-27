@@ -4,6 +4,7 @@ import { Customer, calculateTier } from '../models/customer.model';
 import { Sale } from '../models/sale.model';
 import { createCustomerSchema, updateCustomerSchema } from '../validators/customer.validator';
 import { ApiError } from '../utils/apiError';
+import { escapeRegex } from '../utils/sanitize';
 
 export async function getCustomers(
   req: AuthenticatedRequest,
@@ -19,9 +20,10 @@ export async function getCustomers(
     const filter: Record<string, any> = {};
 
     if (search) {
+      const escaped = escapeRegex(search);
       filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } },
+        { name: { $regex: escaped, $options: 'i' } },
+        { phone: { $regex: escaped, $options: 'i' } },
       ];
     }
 

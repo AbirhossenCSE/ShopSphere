@@ -8,6 +8,7 @@ import { StockMovement } from '../models/stockMovement.model';
 import { createProductReturnSchema } from '../validators/productReturn.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
+import { escapeRegex } from '../utils/sanitize';
 
 export async function createProductReturn(
   req: AuthenticatedRequest,
@@ -180,15 +181,17 @@ export async function getProductReturns(
     }
 
     if (q && typeof q === 'string' && q.trim()) {
-      const escapedQ = q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.$or = [
-        { productName: { $regex: escapedQ, $options: 'i' } },
-        { sku: { $regex: escapedQ, $options: 'i' } },
-        { invoiceNo: { $regex: escapedQ, $options: 'i' } },
-        { customerPhone: { $regex: escapedQ, $options: 'i' } },
-        { supplierName: { $regex: escapedQ, $options: 'i' } },
-        { batchNo: { $regex: escapedQ, $options: 'i' } },
-      ];
+      const escapedQ = escapeRegex(q);
+      if (escapedQ) {
+        filter.$or = [
+          { productName: { $regex: escapedQ, $options: 'i' } },
+          { sku: { $regex: escapedQ, $options: 'i' } },
+          { invoiceNo: { $regex: escapedQ, $options: 'i' } },
+          { customerPhone: { $regex: escapedQ, $options: 'i' } },
+          { supplierName: { $regex: escapedQ, $options: 'i' } },
+          { batchNo: { $regex: escapedQ, $options: 'i' } },
+        ];
+      }
     }
 
     const [items, total] = await Promise.all([

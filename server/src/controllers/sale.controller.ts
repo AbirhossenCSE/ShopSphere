@@ -9,6 +9,7 @@ import { ProductReturn } from '../models/productReturn.model';
 import { createSaleSchema, voidSaleSchema, processSaleReturnSchema } from '../validators/sale.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
+import { escapeRegex } from '../utils/sanitize';
 
 // Generate sequential or timestamped Invoice Number: INV-YYYYMMDD-XXXX
 function generateInvoiceNo(): string {
@@ -320,11 +321,13 @@ export async function getSales(
     }
 
     if (q && typeof q === 'string' && q.trim()) {
-      const escapedQ = q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.$or = [
-        { invoiceNo: { $regex: escapedQ, $options: 'i' } },
-        { customerPhone: { $regex: escapedQ, $options: 'i' } },
-      ];
+      const escapedQ = escapeRegex(q);
+      if (escapedQ) {
+        filter.$or = [
+          { invoiceNo: { $regex: escapedQ, $options: 'i' } },
+          { customerPhone: { $regex: escapedQ, $options: 'i' } },
+        ];
+      }
     }
 
     // Date range filter

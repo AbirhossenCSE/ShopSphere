@@ -6,6 +6,7 @@ import { Sale } from '../models/sale.model';
 import { createSalesmanSchema, updateSalesmanSchema } from '../validators/auth.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
+import { escapeRegex } from '../utils/sanitize';
 
 export async function getSalesmen(
   req: AuthenticatedRequest,
@@ -23,11 +24,14 @@ export async function getSalesmen(
     }
 
     if (q && typeof q === 'string') {
-      filter.$or = [
-        { name: { $regex: q, $options: 'i' } },
-        { email: { $regex: q, $options: 'i' } },
-        { phone: { $regex: q, $options: 'i' } },
-      ];
+      const escaped = escapeRegex(q);
+      if (escaped) {
+        filter.$or = [
+          { name: { $regex: escaped, $options: 'i' } },
+          { email: { $regex: escaped, $options: 'i' } },
+          { phone: { $regex: escaped, $options: 'i' } },
+        ];
+      }
     }
 
     const salesmen = await User.find(filter).sort({ createdAt: -1 });

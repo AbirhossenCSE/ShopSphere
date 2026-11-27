@@ -4,6 +4,7 @@ import { Supplier } from '../models/supplier.model';
 import { PurchaseOrder } from '../models/purchaseOrder.model';
 import { createSupplierSchema, updateSupplierSchema } from '../validators/supplier.validator';
 import { ApiError } from '../utils/apiError';
+import { escapeRegex } from '../utils/sanitize';
 
 export async function getSuppliers(
   _req: AuthenticatedRequest,
@@ -98,8 +99,9 @@ export async function createSupplier(
   try {
     const parsed = createSupplierSchema.parse(req.body);
 
+    const escapedName = escapeRegex(parsed.name);
     const existing = await Supplier.findOne({
-      name: { $regex: `^${parsed.name}$`, $options: 'i' },
+      name: { $regex: `^${escapedName}$`, $options: 'i' },
     });
     if (existing) {
       throw ApiError.conflict('A supplier with this name already exists');
@@ -132,9 +134,10 @@ export async function updateSupplier(
     }
 
     if (parsed.name && parsed.name !== supplier.name) {
+      const escapedName = escapeRegex(parsed.name);
       const existing = await Supplier.findOne({
         _id: { $ne: id },
-        name: { $regex: `^${parsed.name}$`, $options: 'i' },
+        name: { $regex: `^${escapedName}$`, $options: 'i' },
       });
       if (existing) {
         throw ApiError.conflict('Another supplier already uses this name');

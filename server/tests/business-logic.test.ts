@@ -5,6 +5,7 @@ import { sanitizeSaleForRole } from '../src/controllers/sale.controller';
 import { createSaleSchema } from '../src/validators/sale.validator';
 import { createProductSchema, setClearanceSchema } from '../src/validators/product.validator';
 import { createCustomerSchema } from '../src/validators/customer.validator';
+import { escapeRegex } from '../src/utils/sanitize';
 
 describe('Customer Loyalty & Tiering Logic', () => {
   it('correctly calculates tiers based on cumulative spending', () => {
@@ -211,5 +212,43 @@ describe('Rate Limiter Middleware', () => {
   it('triggers 429 when max limit is exceeded on brute force', async () => {
     const { authRateLimiter } = await import('../src/middleware/rateLimiter.middleware');
     assert.ok(authRateLimiter, 'authRateLimiter must be defined');
+  });
+});
+
+describe('ReDoS and Regex Injection Sanitization', () => {
+  it('escapes all regular expression metacharacters safely', () => {
+    const dangerous = '.*+?^${}()|[]\\';
+    const escaped = escapeRegex(dangerous);
+    assert.equal(escaped, '\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\');
+
+    // Check that RegExp constructor treats it as literal string without error
+    const regex = new RegExp(escaped);
+    assert.ok(regex.test(dangerous));
+  });
+
+  it('safely neutralizes catastrophic backtracking payloads (ReDoS)', () => {
+    const redosPayload = '((a+)+)+$';
+    const escaped = escapeRegex(redosPayload);
+    assert.equal(escaped, '\\(\\(a\\+\\)\\+\\)\\+\\$');
+
+    // Testing RegExp with escaped pattern on non-matching string must be instantaneous
+    const start = Date.now();
+    const regex = new RegExp(escaped);
+    regex.test('aaaaaaaaaaaaaaaaaaaaaaaaaaaa!');
+    const elapsed = Date.now() - start;
+    assert.ok(elapsed < 50, `Regex evaluation took ${elapsed}ms, should be < 50ms`);
+  });
+
+  it('enforces maximum query length to prevent oversized regex payloads', () => {
+    const longString = 'a'.repeat(250);
+    const escaped = escapeRegex(longString, 50);
+    assert.equal(escaped.length, 50);
+  });
+
+  it('gracefully handles empty, null, and non-string inputs', () => {
+    assert.equal(escapeRegex(''), '');
+    assert.equal(escapeRegex(undefined as any), '');
+    assert.equal(escapeRegex(null as any), '');
+    assert.equal(escapeRegex(123 as any), '');
   });
 });

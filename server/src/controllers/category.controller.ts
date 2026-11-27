@@ -4,6 +4,7 @@ import { Category } from '../models/category.model';
 import { Product } from '../models/product.model';
 import { createCategorySchema, updateCategorySchema } from '../validators/category.validator';
 import { ApiError } from '../utils/apiError';
+import { escapeRegex } from '../utils/sanitize';
 
 export async function getCategories(
   _req: AuthenticatedRequest,
@@ -29,7 +30,8 @@ export async function createCategory(
   try {
     const { name, description } = createCategorySchema.parse(req.body);
 
-    const existing = await Category.findOne({ name: { $regex: `^${name}$`, $options: 'i' } });
+    const escapedName = escapeRegex(name);
+    const existing = await Category.findOne({ name: { $regex: `^${escapedName}$`, $options: 'i' } });
     if (existing) {
       throw ApiError.conflict('A category with this name already exists');
     }
@@ -61,9 +63,10 @@ export async function updateCategory(
     }
 
     if (name && name !== category.name) {
+      const escapedName = escapeRegex(name);
       const existing = await Category.findOne({
         _id: { $ne: id },
-        name: { $regex: `^${name}$`, $options: 'i' },
+        name: { $regex: `^${escapedName}$`, $options: 'i' },
       });
       if (existing) {
         throw ApiError.conflict('Another category already uses this name');

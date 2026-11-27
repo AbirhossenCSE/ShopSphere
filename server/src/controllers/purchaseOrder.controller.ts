@@ -13,6 +13,7 @@ import {
 } from '../validators/purchaseOrder.validator';
 import { ApiError } from '../utils/apiError';
 import { logAudit } from '../utils/auditLogger';
+import { escapeRegex } from '../utils/sanitize';
 
 // Generate sequential or timestamped PO Number: PO-YYYYMMDD-XXXX
 function generatePoNumber(): string {
@@ -41,7 +42,10 @@ export async function getPurchaseOrders(
       filter.supplier = supplier;
     }
     if (q && typeof q === 'string' && q.trim()) {
-      filter.poNumber = { $regex: q.trim(), $options: 'i' };
+      const escaped = escapeRegex(q);
+      if (escaped) {
+        filter.poNumber = { $regex: escaped, $options: 'i' };
+      }
     }
 
     const [orders, total] = await Promise.all([
