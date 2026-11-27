@@ -9,6 +9,9 @@ import { notFoundHandler } from './middleware/notFoundHandler';
 export function createApp(): Application {
   const app = express();
 
+  // Trust proxy for reverse proxies (e.g. Vercel, Nginx) so client IP is accurately captured
+  app.set('trust proxy', 1);
+
   // Security Middleware
   app.use(helmet());
 

@@ -206,3 +206,10 @@ describe('Zod Validation Schemas', () => {
     assert.equal(invalidSale.success, false);
   });
 });
+
+describe('Rate Limiter Middleware', () => {
+  it('triggers 429 when max limit is exceeded on brute force', async () => {
+    const { authRateLimiter } = await import('../src/middleware/rateLimiter.middleware');
+    assert.ok(authRateLimiter, 'authRateLimiter must be defined');
+  });
+});

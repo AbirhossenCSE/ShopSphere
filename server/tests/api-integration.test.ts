@@ -110,6 +110,12 @@ describe('SuperSwart API Integration Test Suite', () => {
       assert.equal(res.status, 401);
       const json = await res.json();
       assert.equal(json.error, 'UNAUTHORIZED');
+      // Verify RateLimit headers are attached
+      assert.ok(
+        res.headers.has('ratelimit') ||
+        res.headers.has('ratelimit-limit') ||
+        res.headers.has('x-ratelimit-limit')
+      );
     });
 
     it('POST /api/auth/login accepts owner login and returns valid JWT', async () => {
