@@ -148,6 +148,26 @@ describe('Data Privacy & Role Sanitization', () => {
     assert.equal(sanitized.total, 180);
   });
 
+  it('strips populated product purchasePrice from items for salesmen', () => {
+    const saleWithProduct = {
+      invoiceNo: 'INV-20261126-5678',
+      items: [
+        {
+          name: 'Aarong Milk 1L',
+          qty: 1,
+          unitPrice: 90,
+          unitCost: 75,
+          product: { _id: '123', name: 'Aarong Milk', purchasePrice: 75 },
+          subtotal: 90,
+        },
+      ],
+      total: 90,
+    };
+    const sanitized = sanitizeSaleForRole(saleWithProduct, false);
+    assert.equal(sanitized.items[0].unitCost, undefined);
+    assert.equal(sanitized.items[0].product.purchasePrice, undefined);
+  });
+
   it('provides full cost and profit calculations to owner', () => {
     const sanitized = sanitizeSaleForRole(sampleSale, true);
     assert.equal(sanitized.items[0].unitCost, 75);

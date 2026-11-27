@@ -349,6 +349,24 @@ describe('SuperSwart API Integration Test Suite', () => {
       assert.equal(verifyCustJson.data.points, expectedPoints);
       assert.equal(verifyCustJson.data.totalSpent, subtotal);
       assert.equal(verifyCustJson.data.visitCount, 1);
+
+      // 5. Data Privacy: Verify salesman cannot see wholesale cost or profit in customer profile recent sales
+      const salesmanCustRes = await fetch(`${baseUrl}/api/customers/${testCustomerId}`, {
+        headers: { Authorization: `Bearer ${salesmanToken}` },
+      });
+      assert.equal(salesmanCustRes.status, 200);
+      const salesmanCustJson = await salesmanCustRes.json();
+      assert.ok(salesmanCustJson.data.recentSales.length > 0);
+      const salesmanRecentSale = salesmanCustJson.data.recentSales[0];
+      assert.equal(salesmanRecentSale.totalCost, undefined, 'Salesman must not see sale totalCost');
+      assert.equal(salesmanRecentSale.profit, undefined, 'Salesman must not see sale profit');
+      assert.equal(salesmanRecentSale.items[0].unitCost, undefined, 'Salesman must not see item unitCost');
+
+      // 6. Data Privacy: Verify owner CAN see wholesale cost and profit in customer profile recent sales
+      const ownerRecentSale = verifyCustJson.data.recentSales[0];
+      assert.ok(ownerRecentSale.totalCost !== undefined, 'Owner must see sale totalCost');
+      assert.ok(ownerRecentSale.profit !== undefined, 'Owner must see sale profit');
+      assert.ok(ownerRecentSale.items[0].unitCost !== undefined, 'Owner must see item unitCost');
     });
   });
 

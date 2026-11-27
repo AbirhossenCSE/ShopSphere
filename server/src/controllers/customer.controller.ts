@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { Customer, calculateTier } from '../models/customer.model';
 import { Sale } from '../models/sale.model';
+import { sanitizeSaleForRole } from './sale.controller';
 import { createCustomerSchema, updateCustomerSchema } from '../validators/customer.validator';
 import { ApiError } from '../utils/apiError';
 import { escapeRegex } from '../utils/sanitize';
@@ -88,6 +89,7 @@ export async function getCustomerById(
   next: NextFunction
 ): Promise<void> {
   try {
+    const isOwner = req.user?.role === 'owner';
     const customer = await Customer.findById(req.params.id);
     if (!customer) {
       throw ApiError.notFound('Customer not found');
@@ -101,11 +103,13 @@ export async function getCustomerById(
       .limit(10)
       .populate('salesman', 'name role');
 
+    const sanitizedSales = recentSales.map((sale) => sanitizeSaleForRole(sale, isOwner));
+
     res.status(200).json({
       success: true,
       data: {
         ...customer.toObject(),
-        recentSales,
+        recentSales: sanitizedSales,
       },
     });
   } catch (error) {

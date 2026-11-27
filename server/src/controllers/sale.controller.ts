@@ -31,6 +31,9 @@ export function sanitizeSaleForRole(saleDoc: any, isOwner: boolean): any {
 
     if (!isOwner) {
       delete rawItem.unitCost;
+      if (rawItem.product && typeof rawItem.product === 'object') {
+        delete rawItem.product.purchasePrice;
+      }
       return rawItem;
     }
     return rawItem;
